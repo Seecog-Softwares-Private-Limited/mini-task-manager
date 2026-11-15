@@ -1885,7 +1885,11 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                   }(),
                 ],
               ],
-              if (canDelete) ...[
+              // Deleting a whole run belongs at the run level (the trash
+              // icon on its Run #N row in the planner sheet), not nested
+              // inside this single checklist item's editor — everything
+              // else here (note, proof, completion record) is item-scoped.
+              if (canDelete && !isRunChecklist) ...[
                 const SizedBox(height: AppSpacing.lg),
                 OutlinedButton.icon(
                   onPressed: _saving || _deleting ? null : _confirmDeleteTask,
@@ -1896,11 +1900,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                           child: CircularProgressIndicator(strokeWidth: 2),
                         )
                       : const Icon(Icons.delete_outline_rounded),
-                  label: Text(
-                    _deleting
-                        ? 'Deleting…'
-                        : (isRunChecklist ? 'Delete run' : 'Delete task'),
-                  ),
+                  label: Text(_deleting ? 'Deleting…' : 'Delete task'),
                   style: OutlinedButton.styleFrom(
                     foregroundColor: AppColors.danger,
                     side: BorderSide(
