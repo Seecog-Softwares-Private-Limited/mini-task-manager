@@ -56,10 +56,12 @@ class _RecurringPlannerSheet extends ConsumerStatefulWidget {
   final ScrollController scrollController;
 
   @override
-  ConsumerState<_RecurringPlannerSheet> createState() => _RecurringPlannerSheetState();
+  ConsumerState<_RecurringPlannerSheet> createState() =>
+      _RecurringPlannerSheetState();
 }
 
-class _RecurringPlannerSheetState extends ConsumerState<_RecurringPlannerSheet> {
+class _RecurringPlannerSheetState
+    extends ConsumerState<_RecurringPlannerSheet> {
   String? _openingTaskId;
 
   @override
@@ -70,7 +72,13 @@ class _RecurringPlannerSheetState extends ConsumerState<_RecurringPlannerSheet> 
     });
   }
 
-  RecurringTemplate get template => widget.template;
+  // `widget.template` is a snapshot from whenever this sheet was opened.
+  // Editing/pausing/etc. invalidate recurringTemplatesProvider so other
+  // widgets (the Series list) see the change, but without this override
+  // this already-open sheet — and anything it feeds (e.g. re-opening
+  // Edit) — would keep showing that stale snapshot forever.
+  RecurringTemplate? _liveTemplate;
+  RecurringTemplate get template => _liveTemplate ?? widget.template;
   String get projectId => widget.projectId;
   ScrollController get scrollController => widget.scrollController;
 
@@ -81,9 +89,18 @@ class _RecurringPlannerSheetState extends ConsumerState<_RecurringPlannerSheet> 
 
   @override
   Widget build(BuildContext context) {
-    final historyAsync = ref.watch(recurringTemplateHistoryProvider(template.id));
+    final templatesAsync = ref.watch(recurringTemplatesProvider);
+    for (final t in templatesAsync.valueOrNull ?? const <RecurringTemplate>[]) {
+      if (t.id == widget.template.id) {
+        _liveTemplate = t;
+        break;
+      }
+    }
+    final historyAsync =
+        ref.watch(recurringTemplateHistoryProvider(template.id));
     final next = DateTime.tryParse(template.nextDueDate);
-    final nextLabel = next != null ? DateFormat('MMM d, yyyy').format(next.toLocal()) : '—';
+    final nextLabel =
+        next != null ? DateFormat('MMM d, yyyy').format(next.toLocal()) : '—';
 
     return Material(
       color: Theme.of(context).colorScheme.surface,
@@ -113,7 +130,9 @@ class _RecurringPlannerSheetState extends ConsumerState<_RecurringPlannerSheet> 
                     ),
                     StatusChip(
                       label: template.isPaused ? 'Paused' : template.repeatType,
-                      color: template.isPaused ? AppColors.warning : AppColors.violet,
+                      color: template.isPaused
+                          ? AppColors.warning
+                          : AppColors.violet,
                     ),
                   ],
                 ),
@@ -193,8 +212,8 @@ class _RecurringPlannerSheetState extends ConsumerState<_RecurringPlannerSheet> 
                       PrimaryButton(
                         label: 'Retry',
                         expand: false,
-                        onPressed: () =>
-                            ref.invalidate(recurringTemplateHistoryProvider(template.id)),
+                        onPressed: () => ref.invalidate(
+                            recurringTemplateHistoryProvider(template.id)),
                       ),
                     ],
                   ),
@@ -205,7 +224,8 @@ class _RecurringPlannerSheetState extends ConsumerState<_RecurringPlannerSheet> 
                   return const Center(
                     child: EmptyState(
                       title: 'No runs yet',
-                      message: 'Scheduled runs for this planner will appear here.',
+                      message:
+                          'Scheduled runs for this planner will appear here.',
                       icon: Icons.event_repeat_rounded,
                     ),
                   );
@@ -213,8 +233,10 @@ class _RecurringPlannerSheetState extends ConsumerState<_RecurringPlannerSheet> 
 
                 return RefreshIndicator(
                   onRefresh: () async {
-                    ref.invalidate(recurringTemplateHistoryProvider(template.id));
-                    await ref.read(recurringTemplateHistoryProvider(template.id).future);
+                    ref.invalidate(
+                        recurringTemplateHistoryProvider(template.id));
+                    await ref.read(
+                        recurringTemplateHistoryProvider(template.id).future);
                   },
                   child: ListView.separated(
                     controller: scrollController,
@@ -225,7 +247,8 @@ class _RecurringPlannerSheetState extends ConsumerState<_RecurringPlannerSheet> 
                       AppSpacing.lg,
                     ),
                     itemCount: occurrences.length,
-                    separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.xs),
+                    separatorBuilder: (_, __) =>
+                        const SizedBox(height: AppSpacing.xs),
                     itemBuilder: (context, index) {
                       final occurrence = occurrences[index];
                       final taskId = occurrence.taskId;
@@ -354,7 +377,8 @@ class _RecurringPlannerSheetState extends ConsumerState<_RecurringPlannerSheet> 
 
     try {
       final cached = _cachedTasksById()[taskId];
-      final statusesFuture = ref.read(projectWorkflowStatusesProvider(projectId).future);
+      final statusesFuture =
+          ref.read(projectWorkflowStatusesProvider(projectId).future);
       final taskFuture = cached != null
           ? Future<Task>.value(cached)
           : ref.read(tasksRepositoryProvider).fetchTask(taskId);
@@ -426,7 +450,9 @@ class _OccurrenceTile extends StatelessWidget {
   @override
   Widget build(BuildContext context) {
     final due = DateTime.tryParse(occurrence.dueDate);
-    final dueLabel = due != null ? DateFormat('MMM d, yyyy').format(due.toLocal()) : occurrence.dueDate;
+    final dueLabel = due != null
+        ? DateFormat('MMM d, yyyy').format(due.toLocal())
+        : occurrence.dueDate;
     final state = occurrence.state.toUpperCase();
     final stateColor = switch (state) {
       'COMPLETED' => AppColors.success,
@@ -443,7 +469,8 @@ class _OccurrenceTile extends StatelessWidget {
           padding: const EdgeInsets.symmetric(vertical: 4),
           child: Row(
             children: [
-              Icon(Icons.event_repeat_rounded, color: AppColors.violet, size: 20),
+              Icon(Icons.event_repeat_rounded,
+                  color: AppColors.violet, size: 20),
               const SizedBox(width: AppSpacing.sm),
               Expanded(
                 child: Column(
@@ -477,7 +504,8 @@ class _OccurrenceTile extends StatelessWidget {
                   tooltip: 'Delete run',
                   onPressed: onDelete,
                   visualDensity: VisualDensity.compact,
-                  icon: const Icon(Icons.delete_outline, color: AppColors.danger),
+                  icon:
+                      const Icon(Icons.delete_outline, color: AppColors.danger),
                 ),
               ] else if (onOpen != null) ...[
                 const SizedBox(width: AppSpacing.xs),
