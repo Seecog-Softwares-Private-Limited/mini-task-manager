@@ -59,6 +59,35 @@ export class SubtaskCommentsRepository {
     });
   }
 
+  /** Total comments on a checklist item, roots and nested replies alike. */
+  async countAllBySubtask(taskId: string, subtaskId: string): Promise<number> {
+    return this.repo.count({
+      where: { taskId, subtaskId },
+    });
+  }
+
+  /** Up to `limit` most-recent distinct commenters (by userId), newest first. */
+  async findRecentDistinctCommenters(
+    taskId: string,
+    subtaskId: string,
+    limit = 2,
+  ): Promise<SubtaskCommentEntity[]> {
+    const comments = await this.repo.find({
+      where: { taskId, subtaskId },
+      order: { createdAt: 'DESC' },
+      relations: ['user'],
+    });
+    const seen = new Set<string>();
+    const result: SubtaskCommentEntity[] = [];
+    for (const c of comments) {
+      if (seen.has(c.userId)) continue;
+      seen.add(c.userId);
+      result.push(c);
+      if (result.length >= limit) break;
+    }
+    return result;
+  }
+
   async create(data: Partial<SubtaskCommentEntity>): Promise<SubtaskCommentEntity> {
     const id = data.id ?? generateUuid();
     const entity = this.repo.create({ ...data, id });

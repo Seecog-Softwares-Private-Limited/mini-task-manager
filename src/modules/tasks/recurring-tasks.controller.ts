@@ -178,6 +178,20 @@ export class RecurringTasksController {
     return this.recurringTasksService.deleteSeries(id, organizationId);
   }
 
+  @Post('tasks/:taskId/snooze')
+  async snoozeOccurrence(
+    @Param('taskId') taskId: string,
+    @TenantId() organizationId: string,
+    @Body() body: { days?: number },
+  ) {
+    const task = await this.recurringTasksService.snoozeOccurrence(
+      taskId,
+      organizationId,
+      body?.days ?? 1,
+    );
+    return this.toTaskResponse(task);
+  }
+
   @Post('tasks/:taskId/complete')
   async completeWithAction(
     @Param('taskId') taskId: string,

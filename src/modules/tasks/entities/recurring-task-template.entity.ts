@@ -72,7 +72,7 @@ export class RecurringTaskTemplateEntity extends BaseEntity {
   @Column({ name: 'rule_config', type: 'simple-json', nullable: true })
   ruleConfig!: Record<string, unknown> | null;
 
-  @Column({ name: 'create_days_before_due', type: 'int', default: 0 })
+  @Column({ name: 'create_days_before_due', type: 'int', default: 2 })
   createDaysBeforeDue!: number;
 
   @Column({ name: 'start_due_date', type: 'date' })

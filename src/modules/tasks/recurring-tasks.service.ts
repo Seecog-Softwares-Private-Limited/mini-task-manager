@@ -31,6 +31,15 @@ import {
   parseHHmm,
 } from './due-reminder.util';
 
+/**
+ * How many days ahead of its due date a series' real task (with checklist)
+ * gets generated, when the client doesn't specify one explicitly. Used to be
+ * 0 (generate only on the due date itself), which left "upcoming" days with
+ * no checklist to open — even "tomorrow" — since the mobile app has no UI
+ * yet to set this per series.
+ */
+const DEFAULT_CREATE_DAYS_BEFORE_DUE = 2;
+
 type TemplateSubtask = NonNullable<
   import('./entities/recurring-task-template.entity').RecurringTaskTemplateEntity['templateSubtasks']
 >[number];
@@ -174,6 +183,26 @@ export class RecurringTasksService {
     const repeat = params.recurrence.repeat ?? 'NONE';
     if (repeat === 'NONE') return;
 
+    const seriesAssigneeIds = params.assigneeIds?.length
+      ? params.assigneeIds
+      : params.assigneeId
+        ? [params.assigneeId]
+        : [];
+    if (seriesAssigneeIds.length === 0) {
+      throw new BadRequestException(
+        'Assign at least one person to this series before saving.',
+      );
+    }
+    if (
+      params.subtasks?.some(
+        (s) => !s.assigneeId && !(s.assigneeIds && s.assigneeIds.length),
+      )
+    ) {
+      throw new BadRequestException(
+        'Assign an owner to every checklist item before saving.',
+      );
+    }
+
     const dueDate = params.dueDate ?? nowYmd();
     const nextDueDate = computeNextRecurringDueDate(dueDate, dueDate, params.recurrence);
     const templateSubtasks = normalizeTemplateSubtasks(params.subtasks);
@@ -202,7 +231,8 @@ export class RecurringTasksService {
       tags: params.tags?.length ? params.tags : null,
       repeatType: repeat,
       ruleConfig: recurrenceForRule as unknown as Record<string, unknown>,
-      createDaysBeforeDue: recurrenceForRule.createDaysBeforeDue ?? 0,
+      createDaysBeforeDue:
+        recurrenceForRule.createDaysBeforeDue ?? DEFAULT_CREATE_DAYS_BEFORE_DUE,
       startDueDate: dueDate as unknown as Date,
       nextDueDate: nextDueDate as unknown as Date,
       lastGeneratedDueDate: dueDate as unknown as Date,
@@ -289,7 +319,10 @@ export class RecurringTasksService {
     await this.templatesRepository.update(template.id, {
       repeatType: repeat,
       ruleConfig: dto as unknown as Record<string, unknown>,
-      createDaysBeforeDue: dto.createDaysBeforeDue ?? template.createDaysBeforeDue ?? 0,
+      createDaysBeforeDue:
+        dto.createDaysBeforeDue ??
+        template.createDaysBeforeDue ??
+        DEFAULT_CREATE_DAYS_BEFORE_DUE,
       endType: dto.endType ?? template.endType ?? 'NEVER',
       endDate: dto.endDate ? (dto.endDate as unknown as Date) : null,
       endAfterOccurrences: dto.endAfterOccurrences ?? null,
@@ -778,6 +811,19 @@ export class RecurringTasksService {
     let ovMissed = 0;
     let ovSkipped = 0;
     let ovBestStreak = 0;
+    let ovOnTime = 0;
+
+    // "Last 7 weeks" heatmap — always a trailing 49-day window, independent
+    // of `rangeDays`, aggregated across every template (not per-habit).
+    const heatmapDays = 49;
+    const heatmapStart = new Date(todayStart);
+    heatmapStart.setDate(heatmapStart.getDate() - (heatmapDays - 1));
+    const heatmapByDay = new Map<string, { total: number; completed: number }>();
+    for (let i = 0; i < heatmapDays; i += 1) {
+      const d = new Date(heatmapStart);
+      d.setDate(d.getDate() + i);
+      heatmapByDay.set(toYmd(d), { total: 0, completed: 0 });
+    }
 
     for (const tpl of templates) {
       const history = await this.occurrencesRepository.findByTemplate(tpl.id);
@@ -804,6 +850,7 @@ export class RecurringTasksService {
 
       for (const o of resolved) {
         let label: 'completed' | 'missed' | 'skipped';
+        const heatmapBucket = heatmapByDay.get(toYmd(new Date(o.dueDate)));
         if (o.state === 'COMPLETED') {
           label = 'completed';
           completed += 1;
@@ -812,14 +859,20 @@ export class RecurringTasksService {
           if (o.completedAt && new Date(o.completedAt) <= dueEnd) onTime += 1;
           runningStreak += 1;
           if (runningStreak > longestStreak) longestStreak = runningStreak;
+          if (heatmapBucket) {
+            heatmapBucket.total += 1;
+            heatmapBucket.completed += 1;
+          }
         } else if (o.state === 'SKIPPED') {
           label = 'skipped';
           skipped += 1;
-          // Skips are intentional pauses; they neither extend nor break a streak.
+          // Skips are intentional pauses; they neither extend nor break a streak,
+          // and don't count toward the heatmap's completion rate either.
         } else {
           label = 'missed';
           missed += 1;
           runningStreak = 0;
+          if (heatmapBucket) heatmapBucket.total += 1;
         }
         recentRuns.push(label);
       }
@@ -840,6 +893,7 @@ export class RecurringTasksService {
       ovCompleted += completed;
       ovMissed += missed;
       ovSkipped += skipped;
+      ovOnTime += onTime;
       if (currentStreak > ovBestStreak) ovBestStreak = currentStreak;
 
       habits.push({
@@ -865,6 +919,16 @@ export class RecurringTasksService {
     const ovDenominator = ovCompleted + ovMissed;
     const overallSuccessRate =
       ovDenominator > 0 ? Math.round((ovCompleted / ovDenominator) * 100) : 0;
+    const overallOnTimeRate = ovCompleted > 0 ? Math.round((ovOnTime / ovCompleted) * 100) : 0;
+
+    const dailyHeatmap = Array.from(heatmapByDay.entries())
+      .sort(([a], [b]) => (a < b ? -1 : a > b ? 1 : 0))
+      .map(([date, { total, completed }]) => ({
+        date,
+        total,
+        completed,
+        rate: total > 0 ? Math.round((completed / total) * 100) : null,
+      }));
 
     return {
       rangeDays,
@@ -876,8 +940,10 @@ export class RecurringTasksService {
         skipped: ovSkipped,
         successRate: overallSuccessRate,
         bestStreak: ovBestStreak,
+        onTimeRate: overallOnTimeRate,
       },
       habits,
+      dailyHeatmap,
     };
   }
 
@@ -1146,6 +1212,38 @@ export class RecurringTasksService {
     }
     await this.tasksService.delete(taskId, organizationId, userId);
     return { success: true };
+  }
+
+  /**
+   * Move one run's due date forward. Updates the Task row AND its linked
+   * occurrence row together — snoozing previously only touched the Task,
+   * leaving the Planner's own run list (sourced from the occurrence) stale.
+   */
+  async snoozeOccurrence(taskId: string, organizationId: string, days = 1) {
+    const task = await this.tasksRepository.findByIdAndOrganization(taskId, organizationId);
+    if (!task) throw new NotFoundException('Task not found');
+    if (!task.recurringTemplateId) {
+      throw new BadRequestException('Task is not a planner run');
+    }
+
+    const base = task.dueDate ? new Date(task.dueDate) : new Date();
+    base.setDate(base.getDate() + days);
+    const nextDueDate = toYmd(base);
+
+    await this.tasksRepository.update(taskId, {
+      dueDate: nextDueDate as unknown as Date,
+    });
+
+    const occurrence = await this.occurrencesRepository.findByTaskId(taskId);
+    if (occurrence) {
+      await this.occurrencesRepository.update(occurrence.id, {
+        dueDate: nextDueDate as unknown as Date,
+      });
+    }
+
+    const updated = await this.tasksRepository.findByIdAndOrganization(taskId, organizationId);
+    if (!updated) throw new NotFoundException('Task not found');
+    return updated;
   }
 
   /**
@@ -1434,7 +1532,10 @@ export class RecurringTasksService {
     if (dto.recurrence) {
       patch.repeatType = dto.recurrence.repeat ?? template.repeatType;
       patch.ruleConfig = dto.recurrence as unknown as Record<string, unknown>;
-      patch.createDaysBeforeDue = dto.recurrence.createDaysBeforeDue ?? template.createDaysBeforeDue ?? 0;
+      patch.createDaysBeforeDue =
+        dto.recurrence.createDaysBeforeDue ??
+        template.createDaysBeforeDue ??
+        DEFAULT_CREATE_DAYS_BEFORE_DUE;
       patch.endType = dto.recurrence.endType ?? template.endType ?? 'NEVER';
       patch.endDate = dto.recurrence.endDate ? (dto.recurrence.endDate as unknown as Date) : null;
       patch.endAfterOccurrences = dto.recurrence.endAfterOccurrences ?? null;
@@ -1448,6 +1549,30 @@ export class RecurringTasksService {
     if (dto.requiresApproval !== undefined) {
       patch.requiresApproval = dto.requiresApproval;
     }
+
+    const resultAssigneeIds =
+      dto.assigneeIds !== undefined
+        ? ((patch.assigneeIds as string[] | null) ?? [])
+        : beforeAssigneeIds;
+    if (resultAssigneeIds.length === 0) {
+      throw new BadRequestException(
+        'Assign at least one person to this series before saving.',
+      );
+    }
+    const resultSubtasks =
+      dto.subtasks !== undefined
+        ? ((patch.templateSubtasks as typeof beforeSubtasks | null) ?? [])
+        : beforeSubtasks;
+    if (
+      resultSubtasks.some(
+        (s) => !s.assigneeId && !(s.assigneeIds && s.assigneeIds.length),
+      )
+    ) {
+      throw new BadRequestException(
+        'Assign an owner to every checklist item before saving.',
+      );
+    }
+
     await this.templatesRepository.update(template.id, patch as any);
     const updated = await this.templatesRepository.findById(template.id);
     if (!updated) throw new NotFoundException('Recurring template not found');

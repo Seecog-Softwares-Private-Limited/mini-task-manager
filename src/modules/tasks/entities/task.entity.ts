@@ -76,6 +76,14 @@ export class TaskEntity extends BaseEntity {
     /** When assignees on this item were last changed. */
     assignedAt?: string;
     note?: string;
+    /** Denormalized total comment count (roots + replies); server-maintained. */
+    commentCount?: number;
+    /** Up to 2 most-recent distinct commenters, newest first; server-maintained. */
+    commenters?: Array<{ id: string; name: string; avatarUrl: string | null }>;
+    /** Author of `note` (the latest comment); server-maintained. */
+    noteAuthor?: { id: string; name: string; avatarUrl: string | null };
+    /** Timestamp `note`'s comment was posted; server-maintained. */
+    noteAt?: string;
     /** When true, completing this subtask requires GPS/geofence. */
     requireLocation?: boolean;
     /** Checklist item kind; undefined/CHECK = plain checkbox (legacy default). */

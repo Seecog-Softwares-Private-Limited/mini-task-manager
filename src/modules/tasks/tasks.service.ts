@@ -1180,6 +1180,14 @@ export class TasksService {
       /** Top-level done stamp (mobile); mirrored into/from completionRecord. */
       completedAt?: string;
       note?: string;
+      /** Denormalized total comment count (roots + replies); server-maintained. */
+      commentCount?: number;
+      /** Up to 2 most-recent distinct commenters; server-maintained. */
+      commenters?: Array<{ id: string; name: string; avatarUrl: string | null }>;
+      /** Author of the latest comment (.note's author); server-maintained. */
+      noteAuthor?: { id: string; name: string; avatarUrl: string | null };
+      /** Timestamp of the latest comment (.note's own createdAt); server-maintained. */
+      noteAt?: string;
       requireLocation?: boolean;
       itemType?: 'CHECK' | 'PHOTO' | 'READING';
       minValue?: number;
@@ -1208,6 +1216,10 @@ export class TasksService {
         minValue?: number;
         maxValue?: number;
         unit?: string;
+        commentCount?: number;
+        commenters?: Array<{ id: string; name: string; avatarUrl: string | null }>;
+        noteAuthor?: { id: string; name: string; avatarUrl: string | null };
+        noteAt?: string;
       }> | null;
       currentUserId?: string;
     },
@@ -1233,6 +1245,10 @@ export class TasksService {
     assignedAt?: string;
     completedAt?: string;
     note?: string;
+    commentCount?: number;
+    commenters?: Array<{ id: string; name: string; avatarUrl: string | null }>;
+    noteAuthor?: { id: string; name: string; avatarUrl: string | null };
+    noteAt?: string;
     requireLocation?: boolean;
     itemType?: 'CHECK' | 'PHOTO' | 'READING';
     minValue?: number;
@@ -1441,6 +1457,28 @@ export class TasksService {
           ...(typeof s.note === 'string' && s.note.trim().length
             ? { note: s.note.trim().slice(0, 2000) }
             : {}),
+          // Server-maintained (syncSubtaskNotePreview) — preserve across unrelated
+          // checklist edits even though clients never send it back deliberately.
+          ...(typeof s.commentCount === 'number'
+            ? { commentCount: s.commentCount }
+            : typeof prior?.commentCount === 'number'
+              ? { commentCount: prior.commentCount }
+              : {}),
+          ...(Array.isArray(s.commenters)
+            ? { commenters: s.commenters }
+            : Array.isArray(prior?.commenters)
+              ? { commenters: prior.commenters }
+              : {}),
+          ...(s.noteAuthor && typeof s.noteAuthor === 'object'
+            ? { noteAuthor: s.noteAuthor }
+            : prior?.noteAuthor && typeof prior.noteAuthor === 'object'
+              ? { noteAuthor: prior.noteAuthor }
+              : {}),
+          ...(typeof s.noteAt === 'string' && s.noteAt
+            ? { noteAt: s.noteAt }
+            : typeof prior?.noteAt === 'string' && prior.noteAt
+              ? { noteAt: prior.noteAt }
+              : {}),
           ...(s.requireLocation === true ? { requireLocation: true } : {}),
           ...(itemType ? { itemType } : {}),
           ...(minValue != null ? { minValue } : {}),
@@ -1594,9 +1632,8 @@ export class TasksService {
       parentId: resolvedParentId,
     });
 
-    if (!resolvedParentId) {
-      await this.syncSubtaskNotePreview(taskId, organizationId, subtaskId);
-    }
+    // Preview text is root-based, but the count covers replies too — always sync.
+    await this.syncSubtaskNotePreview(taskId, organizationId, subtaskId);
 
     const reloaded = await this.subtaskCommentsRepository.findById(created.id);
     if (!reloaded) throw new NotFoundException('Comment not found');
@@ -1663,9 +1700,8 @@ export class TasksService {
 
     // Cascade descendants via FK ON DELETE CASCADE.
     await this.subtaskCommentsRepository.delete(commentId);
-    if (!comment.parentId) {
-      await this.syncSubtaskNotePreview(taskId, organizationId, subtaskId);
-    }
+    // Preview text is root-based, but the count covers replies too — always sync.
+    await this.syncSubtaskNotePreview(taskId, organizationId, subtaskId);
   }
 
   /** Depth of a note in its thread (root = 0). */
@@ -1953,7 +1989,11 @@ export class TasksService {
     });
   }
 
-  /** Keep tasks.subtasks[].note as a denormalized preview for Planner badges. */
+  /**
+   * Keep tasks.subtasks[].note and .commentCount as denormalized previews for
+   * Planner badges — so the row can show "has notes" / a count without a
+   * separate per-item fetch.
+   */
   private async syncSubtaskNotePreview(
     taskId: string,
     organizationId: string,
@@ -1968,12 +2008,44 @@ export class TasksService {
     const preview =
       latest?.body?.trim().slice(0, 2000) ||
       (latest ? 'Attachment' : undefined);
+    const commentCount = await this.subtaskCommentsRepository.countAllBySubtask(
+      taskId,
+      subtaskId,
+    );
+    const recentCommenters =
+      await this.subtaskCommentsRepository.findRecentDistinctCommenters(
+        taskId,
+        subtaskId,
+        2,
+      );
+    const commenters = recentCommenters.map((c) => ({
+      id: c.userId,
+      name: c.user?.fullName || c.user?.email || 'User',
+      avatarUrl: c.user?.avatarUrl ?? null,
+    }));
 
     const next = task.subtasks.map((s) => {
       if (s.id !== subtaskId) return s;
       const copy = { ...s };
       if (preview) copy.note = preview;
       else delete copy.note;
+      if (commentCount > 0) copy.commentCount = commentCount;
+      else delete copy.commentCount;
+      if (commenters.length) copy.commenters = commenters;
+      else delete copy.commenters;
+      // Author/timestamp of the SAME comment `preview` was built from, so the
+      // two never show a different person/time than the text implies.
+      if (latest) {
+        copy.noteAuthor = {
+          id: latest.userId,
+          name: latest.user?.fullName || latest.user?.email || 'User',
+          avatarUrl: latest.user?.avatarUrl ?? null,
+        };
+        copy.noteAt = latest.createdAt.toISOString();
+      } else {
+        delete copy.noteAuthor;
+        delete copy.noteAt;
+      }
       return copy;
     });
     await this.tasksRepository.update(taskId, { subtasks: next });
