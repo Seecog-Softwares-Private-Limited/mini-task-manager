@@ -163,12 +163,27 @@ class RecurringSeriesTab extends ConsumerWidget {
                       ),
                       if (template.completionHealth != null) ...[
                         const SizedBox(height: AppSpacing.xs),
-                        Text(
-                          'Health ${(template.completionHealth! * 100).round()}%',
-                          style:
-                              Theme.of(context).textTheme.labelMedium?.copyWith(
-                                    color: AppColors.sky,
-                                  ),
+                        Row(
+                          mainAxisSize: MainAxisSize.min,
+                          children: [
+                            Text(
+                              'Health ${(template.completionHealth! * 100).round()}%',
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .labelMedium
+                                  ?.copyWith(color: AppColors.sky),
+                            ),
+                            const SizedBox(width: 4),
+                            GestureDetector(
+                              behavior: HitTestBehavior.opaque,
+                              onTap: () => _showHealthInfo(context),
+                              child: const Icon(
+                                Icons.info_outline_rounded,
+                                size: 14,
+                                color: AppColors.sky,
+                              ),
+                            ),
+                          ],
                         ),
                       ],
                       const SizedBox(height: AppSpacing.sm),
@@ -234,4 +249,27 @@ class RecurringSeriesTab extends ConsumerWidget {
       },
     );
   }
+}
+
+/// Shown when a series card's "Health %" info icon is tapped — the metric has
+/// no other explanation on screen.
+void _showHealthInfo(BuildContext context) {
+  showDialog<void>(
+    context: context,
+    builder: (ctx) => AlertDialog(
+      title: const Text('What is "Health %"?'),
+      content: const Text(
+        'Lifetime completion rate — of every run this series has ever '
+        'generated, the percentage marked Completed. It is not a rolling '
+        "window, so a series that's been quiet lately can still show a "
+        'high, stale-looking number.',
+      ),
+      actions: [
+        TextButton(
+          onPressed: () => Navigator.of(ctx).pop(),
+          child: const Text('Got it'),
+        ),
+      ],
+    ),
+  );
 }

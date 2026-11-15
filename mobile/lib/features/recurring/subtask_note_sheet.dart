@@ -22,12 +22,26 @@ class SubtaskNoteSheetResult {
     required this.hasNotes,
     this.latestNotePreview,
     this.commentCount = 0,
+    this.commenters = const [],
+    this.noteAuthor,
+    this.noteAt,
   });
 
   final bool hasNotes;
   final String? latestNotePreview;
+
   /// Plain total of all comments on the subtask (all authors + nested replies).
   final int commentCount;
+
+  /// Up to 2 most-recent distinct commenters, newest first.
+  final List<SubtaskCommenter> commenters;
+
+  /// Author of [latestNotePreview] — the same comment, so the row's preview
+  /// never shows a name/time from a different comment than the text.
+  final SubtaskCommenter? noteAuthor;
+
+  /// Timestamp [latestNotePreview]'s comment was posted.
+  final String? noteAt;
 }
 
 /// Counts every comment in the tree (roots and replies). Not unread-aware.
@@ -37,6 +51,39 @@ int countSubtaskComments(List<SubtaskComment> roots) {
     n += 1 + r.descendantCount;
   }
   return n;
+}
+
+/// Up to [limit] most-recent distinct commenters across the whole thread
+/// (roots and nested replies), newest first.
+List<SubtaskCommenter> recentCommenters(
+  List<SubtaskComment> roots, {
+  int limit = 2,
+}) {
+  final all = <SubtaskComment>[];
+  void collect(List<SubtaskComment> nodes) {
+    for (final n in nodes) {
+      all.add(n);
+      collect(n.replies);
+    }
+  }
+
+  collect(roots);
+  all.sort((a, b) => b.createdAt.compareTo(a.createdAt));
+
+  final seen = <String>{};
+  final result = <SubtaskCommenter>[];
+  for (final c in all) {
+    if (c.userId.isEmpty || seen.contains(c.userId)) continue;
+    seen.add(c.userId);
+    final name = c.user?.fullName.trim().isNotEmpty == true
+        ? c.user!.fullName
+        : (c.user?.email ?? 'User');
+    result.add(
+      SubtaskCommenter(id: c.userId, name: name, avatarUrl: c.user?.avatarUrl),
+    );
+    if (result.length >= limit) break;
+  }
+  return result;
 }
 
 Future<SubtaskNoteSheetResult?> showSubtaskNoteSheet({
@@ -125,8 +172,7 @@ class _SubtaskNotesThreadSheetState
     return t.isEmpty ? 'Checklist item' : t;
   }
 
-  String? get _currentUserId =>
-      ref.read(sessionControllerProvider).user?.id;
+  String? get _currentUserId => ref.read(sessionControllerProvider).user?.id;
 
   bool get _canModerate {
     final orgId = widget.organizationId;
@@ -252,12 +298,24 @@ class _SubtaskNotesThreadSheetState
   void _popResult() {
     final hasNotes = _roots.isNotEmpty;
     // Roots are newest-first.
-    final latest = hasNotes ? _roots.first.body.trim() : null;
+    final latestRoot = hasNotes ? _roots.first : null;
+    final latest = latestRoot?.body.trim();
     Navigator.of(context).pop(
       SubtaskNoteSheetResult(
         hasNotes: hasNotes,
         latestNotePreview: latest?.isEmpty == true ? null : latest,
         commentCount: countSubtaskComments(_roots),
+        commenters: recentCommenters(_roots),
+        noteAuthor: latestRoot == null
+            ? null
+            : SubtaskCommenter(
+                id: latestRoot.userId,
+                name: latestRoot.user?.fullName.trim().isNotEmpty == true
+                    ? latestRoot.user!.fullName
+                    : (latestRoot.user?.email ?? 'User'),
+                avatarUrl: latestRoot.user?.avatarUrl,
+              ),
+        noteAt: latestRoot?.createdAt,
       ),
     );
   }
@@ -330,8 +388,7 @@ class _SubtaskNotesThreadSheetState
     }
     if (_editing == null && !_canCommentOnThisNote) {
       setState(() {
-        _error =
-            'You can only add notes on checklist items assigned to you.';
+        _error = 'You can only add notes on checklist items assigned to you.';
       });
       return;
     }
@@ -483,8 +540,7 @@ class _SubtaskNotesThreadSheetState
   void _startReply(SubtaskComment comment) {
     if (!_canCommentOnThisNote) {
       setState(() {
-        _error =
-            'You can only reply on checklist items assigned to you.';
+        _error = 'You can only reply on checklist items assigned to you.';
       });
       return;
     }
@@ -562,11 +618,13 @@ class _SubtaskNotesThreadSheetState
                         children: [
                           Text(
                             widget.title,
-                            style:
-                                Theme.of(context).textTheme.titleLarge?.copyWith(
-                                      fontWeight: FontWeight.w700,
-                                      letterSpacing: -0.3,
-                                    ),
+                            style: Theme.of(context)
+                                .textTheme
+                                .titleLarge
+                                ?.copyWith(
+                                  fontWeight: FontWeight.w700,
+                                  letterSpacing: -0.3,
+                                ),
                           ),
                           if (!_loading && noteCount > 0) ...[
                             const SizedBox(width: 8),
@@ -687,12 +745,16 @@ class _SubtaskNotesThreadSheetState
                       AttachmentGrid(
                         organizationId: widget.organizationId,
                         enabled: true,
-                        items: _legacyAttachments.asMap().entries.map(
-                          (e) => AttachmentGridEntry(
-                            attachment: e.value,
-                            index: e.key + 1,
-                          ),
-                        ).toList(),
+                        items: _legacyAttachments
+                            .asMap()
+                            .entries
+                            .map(
+                              (e) => AttachmentGridEntry(
+                                attachment: e.value,
+                                index: e.key + 1,
+                              ),
+                            )
+                            .toList(),
                       ),
                       const SizedBox(height: AppSpacing.md),
                     ],
@@ -833,13 +895,11 @@ class _SubtaskNotesThreadSheetState
                       Expanded(
                         child: Text(
                           modeLabel,
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelMedium
-                              ?.copyWith(
-                                color: AppColors.primary,
-                                fontWeight: FontWeight.w600,
-                              ),
+                          style:
+                              Theme.of(context).textTheme.labelMedium?.copyWith(
+                                    color: AppColors.primary,
+                                    fontWeight: FontWeight.w600,
+                                  ),
                         ),
                       ),
                       InkWell(
@@ -1431,12 +1491,16 @@ class _NoteContent extends ConsumerWidget {
                 AttachmentGrid(
                   organizationId: organizationId,
                   enabled: true,
-                  items: attachments.asMap().entries.map(
-                    (e) => AttachmentGridEntry(
-                      attachment: e.value,
-                      index: e.key + 1,
-                    ),
-                  ).toList(),
+                  items: attachments
+                      .asMap()
+                      .entries
+                      .map(
+                        (e) => AttachmentGridEntry(
+                          attachment: e.value,
+                          index: e.key + 1,
+                        ),
+                      )
+                      .toList(),
                 ),
               ],
               if (showReply) ...[

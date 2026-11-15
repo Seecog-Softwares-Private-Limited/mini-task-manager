@@ -205,7 +205,11 @@ class RecurringTemplate {
   static List<String> _parseAssigneeIds(Map<String, dynamic> json) {
     final fromList = json['assigneeIds'];
     if (fromList is List) {
-      return fromList.map((e) => e?.toString()).whereType<String>().where((id) => id.isNotEmpty).toList();
+      return fromList
+          .map((e) => e?.toString())
+          .whereType<String>()
+          .where((id) => id.isNotEmpty)
+          .toList();
     }
     final single = json['assigneeId']?.toString();
     if (single != null && single.isNotEmpty) return [single];
@@ -251,14 +255,20 @@ class RecurringAnalytics {
     required this.rangeDays,
     required this.overall,
     required this.habits,
+    this.dailyHeatmap = const [],
   });
 
   final int rangeDays;
   final RecurringAnalyticsOverall overall;
   final List<RecurringHabitStat> habits;
 
+  /// Trailing 49-day completion heatmap, aggregated across all templates —
+  /// independent of [rangeDays]. Oldest day first.
+  final List<RecurringHeatmapDay> dailyHeatmap;
+
   factory RecurringAnalytics.fromJson(Map<String, dynamic> json) {
     final rawHabits = json['habits'] as List<dynamic>? ?? const [];
+    final rawHeatmap = json['dailyHeatmap'] as List<dynamic>? ?? const [];
     return RecurringAnalytics(
       rangeDays: json['rangeDays'] as int? ?? 30,
       overall: RecurringAnalyticsOverall.fromJson(
@@ -267,6 +277,10 @@ class RecurringAnalytics {
       habits: rawHabits
           .whereType<Map<String, dynamic>>()
           .map(RecurringHabitStat.fromJson)
+          .toList(),
+      dailyHeatmap: rawHeatmap
+          .whereType<Map<String, dynamic>>()
+          .map(RecurringHeatmapDay.fromJson)
           .toList(),
     );
   }
@@ -281,6 +295,7 @@ class RecurringAnalyticsOverall {
     required this.skipped,
     required this.successRate,
     required this.bestStreak,
+    this.onTimeRate = 0,
   });
 
   final int habits;
@@ -291,6 +306,9 @@ class RecurringAnalyticsOverall {
   final int successRate;
   final int bestStreak;
 
+  /// Aggregate on-time completion rate across all templates.
+  final int onTimeRate;
+
   factory RecurringAnalyticsOverall.fromJson(Map<String, dynamic> json) {
     return RecurringAnalyticsOverall(
       habits: json['habits'] as int? ?? 0,
@@ -300,6 +318,34 @@ class RecurringAnalyticsOverall {
       skipped: json['skipped'] as int? ?? 0,
       successRate: json['successRate'] as int? ?? 0,
       bestStreak: json['bestStreak'] as int? ?? 0,
+      onTimeRate: json['onTimeRate'] as int? ?? 0,
+    );
+  }
+}
+
+/// One day's cell in the "last 7 weeks" completion heatmap.
+class RecurringHeatmapDay {
+  const RecurringHeatmapDay({
+    required this.date,
+    required this.total,
+    required this.completed,
+    this.rate,
+  });
+
+  /// `YYYY-MM-DD`.
+  final String date;
+  final int total;
+  final int completed;
+
+  /// 0-100, or null when [total] is 0 (nothing due that day).
+  final int? rate;
+
+  factory RecurringHeatmapDay.fromJson(Map<String, dynamic> json) {
+    return RecurringHeatmapDay(
+      date: json['date'] as String? ?? '',
+      total: json['total'] as int? ?? 0,
+      completed: json['completed'] as int? ?? 0,
+      rate: json['rate'] as int?,
     );
   }
 }

@@ -8,11 +8,13 @@ import 'package:table_calendar/table_calendar.dart';
 import '../../core/api/api_exception.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../data/models/login_response.dart';
 import '../../data/models/recurring.dart';
 import '../../data/models/subtask_completion_record.dart';
 import '../../data/models/task.dart';
 import '../../data/models/workflow.dart';
 import '../../shared/widgets/app_widgets.dart';
+import '../../shared/widgets/user_avatar.dart';
 import '../auth/session_controller.dart';
 import '../kanban/kanban_providers.dart';
 import '../kanban/task_detail_sheet.dart';
@@ -163,6 +165,7 @@ class _RecurringCalendarTabState extends ConsumerState<RecurringCalendarTab> {
   void initState() {
     super.initState();
     _selectedDay = DateTime.now();
+    _focusedDay = ref.read(recurringFocusedWeekProvider);
   }
 
   Future<void> _refreshBoard() async {
@@ -177,14 +180,6 @@ class _RecurringCalendarTabState extends ConsumerState<RecurringCalendarTab> {
     ref.invalidate(recurringSummaryProvider);
     ref.invalidate(recurringTemplatesProvider);
     await ref.read(recurringBoardTasksProvider.future);
-  }
-
-  void _jumpToToday() {
-    setState(() {
-      final now = DateTime.now();
-      _selectedDay = now;
-      _focusedDay = now;
-    });
   }
 
   /// Opens the interactive day checklist for [day]: check off subtasks, mark
@@ -411,6 +406,45 @@ class _RecurringCalendarTabState extends ConsumerState<RecurringCalendarTab> {
         ),
     };
 
+    // Set by the Triage card or the month-label date picker (both live in
+    // recurring_screen.dart) — jump the week-strip there and, if it has any
+    // runs, open the same day sheet a manual tap would.
+    ref.listen<DateTime?>(recurringJumpToDateProvider, (prev, next) {
+      if (next == null) return;
+      final key = DateTime(next.year, next.month, next.day);
+      setState(() {
+        _focusedDay = key;
+        _selectedDay = key;
+      });
+      ref.read(recurringFocusedWeekProvider.notifier).state = key;
+      ref.read(recurringJumpToDateProvider.notifier).state = null;
+      final jumpTasks = byDay[key] ?? const <Task>[];
+      final jumpProjected = projectedByDay[key] ?? const <_ProjectedRun>[];
+      if (jumpTasks.isNotEmpty || jumpProjected.isNotEmpty) {
+        _openDaySheet(
+          context,
+          key,
+          jumpTasks,
+          jumpProjected,
+          projectId,
+          doneStatusIds,
+          statusesLoaded,
+        );
+      }
+    });
+
+    final tomorrowKey = today.add(const Duration(days: 1));
+    final dueTomorrow = (byDay[tomorrowKey] ?? const <Task>[])
+        .where((t) => !_isTaskDone(t, doneStatusIds))
+        .toList();
+    final habits = ref.watch(recurringAnalyticsProvider).valueOrNull?.habits ??
+        const <RecurringHabitStat>[];
+    final heatmap =
+        ref.watch(recurringAnalyticsProvider).valueOrNull?.dailyHeatmap ??
+            const <RecurringHeatmapDay>[];
+    final overallOnTimeRate =
+        ref.watch(recurringAnalyticsProvider).valueOrNull?.overall.onTimeRate;
+
     final selected = _selectedDay ?? DateTime.now();
     final selectedKey = DateTime(selected.year, selected.month, selected.day);
     final dayTasks = byDay[selectedKey] ?? const <Task>[];
@@ -436,7 +470,8 @@ class _RecurringCalendarTabState extends ConsumerState<RecurringCalendarTab> {
               lastDay: DateTime.utc(2035, 12, 31),
               focusedDay: _focusedDay,
               selectedDayPredicate: (day) => isSameDay(_selectedDay, day),
-              calendarFormat: CalendarFormat.month,
+              calendarFormat: CalendarFormat.week,
+              availableCalendarFormats: const {CalendarFormat.week: 'Week'},
               eventLoader: (day) {
                 final key = DateTime(day.year, day.month, day.day);
                 return <Object>[
@@ -449,6 +484,8 @@ class _RecurringCalendarTabState extends ConsumerState<RecurringCalendarTab> {
                   _selectedDay = selectedDay;
                   _focusedDay = focusedDay;
                 });
+                ref.read(recurringFocusedWeekProvider.notifier).state =
+                    focusedDay;
                 final key = DateTime(
                   selectedDay.year,
                   selectedDay.month,
@@ -469,7 +506,11 @@ class _RecurringCalendarTabState extends ConsumerState<RecurringCalendarTab> {
                   );
                 }
               },
-              onPageChanged: (focusedDay) => _focusedDay = focusedDay,
+              onPageChanged: (focusedDay) {
+                _focusedDay = focusedDay;
+                ref.read(recurringFocusedWeekProvider.notifier).state =
+                    focusedDay;
+              },
               calendarStyle: CalendarStyle(
                 outsideDaysVisible: false,
                 todayDecoration: BoxDecoration(
@@ -522,28 +563,13 @@ class _RecurringCalendarTabState extends ConsumerState<RecurringCalendarTab> {
                   );
                 },
               ),
-              headerStyle: HeaderStyle(
-                titleCentered: true,
-                formatButtonVisible: false,
-                titleTextStyle: Theme.of(context).textTheme.titleMedium!,
-              ),
+              // The month/jump control now lives in recurring_screen.dart's
+              // pill sub-tab selector, above this tab's content.
+              headerVisible: false,
             ),
           ),
           const SizedBox(height: AppSpacing.xs),
-          Row(
-            children: [
-              const Expanded(child: _CalendarLegend()),
-              TextButton.icon(
-                onPressed: _jumpToToday,
-                icon: const Icon(Icons.today_rounded, size: 16),
-                label: const Text('Today'),
-                style: TextButton.styleFrom(
-                  foregroundColor: AppColors.primary,
-                  visualDensity: VisualDensity.compact,
-                ),
-              ),
-            ],
-          ),
+          const _CalendarLegend(),
           const SizedBox(height: AppSpacing.sm),
           if (loadingTasks)
             const Padding(
@@ -569,6 +595,17 @@ class _RecurringCalendarTabState extends ConsumerState<RecurringCalendarTab> {
                         statusesLoaded,
                       ),
             ),
+          if (dueTomorrow.isNotEmpty) ...[
+            const SizedBox(height: AppSpacing.md),
+            _DueTomorrowSection(tasks: dueTomorrow, habits: habits),
+          ],
+          const SizedBox(height: AppSpacing.md),
+          _WeeklyHeatmapSection(
+            days: heatmap,
+            onTimeRate: overallOnTimeRate,
+            onViewInsights: () =>
+                ref.read(recurringTabIndexProvider.notifier).state = 2,
+          ),
         ],
       ),
     );
@@ -784,6 +821,246 @@ class _SummaryStat extends StatelessWidget {
   }
 }
 
+/// Agenda preview for tomorrow's not-yet-done runs, each with its template's
+/// current streak (when analytics has resolved one) — a glanceable nudge
+/// without opening the full day sheet.
+class _DueTomorrowSection extends StatelessWidget {
+  const _DueTomorrowSection({required this.tasks, required this.habits});
+
+  final List<Task> tasks;
+  final List<RecurringHabitStat> habits;
+
+  @override
+  Widget build(BuildContext context) {
+    return Column(
+      crossAxisAlignment: CrossAxisAlignment.start,
+      children: [
+        Row(
+          children: [
+            Text(
+              'Tomorrow',
+              style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                    fontWeight: FontWeight.w700,
+                  ),
+            ),
+            const Spacer(),
+            Text(
+              '${tasks.length} due',
+              style: const TextStyle(fontSize: 13, color: AppColors.textMuted),
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        SurfaceCard(
+          padding: const EdgeInsets.symmetric(vertical: AppSpacing.xs),
+          child: Column(
+            children: [
+              for (var i = 0; i < tasks.length; i++) ...[
+                if (i > 0) const Divider(height: 1),
+                _DueTomorrowRow(
+                  task: tasks[i],
+                  streak: habits
+                      .where(
+                          (h) => h.templateId == tasks[i].recurringTemplateId)
+                      .map((h) => h.currentStreak)
+                      .firstOrNull,
+                ),
+              ],
+            ],
+          ),
+        ),
+      ],
+    );
+  }
+}
+
+extension<T> on Iterable<T> {
+  T? get firstOrNull => isEmpty ? null : first;
+}
+
+class _DueTomorrowRow extends StatelessWidget {
+  const _DueTomorrowRow({required this.task, required this.streak});
+
+  final Task task;
+  final int? streak;
+
+  @override
+  Widget build(BuildContext context) {
+    final dueTime = task.dueTime?.trim();
+    return Padding(
+      padding: const EdgeInsets.symmetric(
+          horizontal: AppSpacing.sm, vertical: AppSpacing.xs),
+      child: Row(
+        children: [
+          Icon(Icons.event_repeat_rounded,
+              size: 18, color: _priorityColor(task.priority)),
+          const SizedBox(width: AppSpacing.sm),
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Text(
+                  task.title,
+                  maxLines: 1,
+                  overflow: TextOverflow.ellipsis,
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w600,
+                    fontSize: 14,
+                  ),
+                ),
+                Text(
+                  _cadenceLabel(task.recurrenceType ?? ''),
+                  style:
+                      const TextStyle(fontSize: 12, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ),
+          if (dueTime != null && dueTime.isNotEmpty) ...[
+            Text(dueTime,
+                style:
+                    const TextStyle(fontSize: 13, color: AppColors.textMuted)),
+            const SizedBox(width: AppSpacing.xs),
+          ],
+          if (streak != null && streak! > 0)
+            Container(
+              padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
+              decoration: BoxDecoration(
+                color: AppColors.warningSoft,
+                borderRadius: BorderRadius.circular(999),
+              ),
+              child: Text(
+                '🔥 $streak wk',
+                style: const TextStyle(
+                  fontSize: 11.5,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.warning,
+                ),
+              ),
+            ),
+        ],
+      ),
+    );
+  }
+}
+
+/// "Last 7 weeks" completion heatmap teaser + overall on-time rate, with a
+/// link into the full Insights sub-tab.
+class _WeeklyHeatmapSection extends StatelessWidget {
+  const _WeeklyHeatmapSection({
+    required this.days,
+    required this.onTimeRate,
+    required this.onViewInsights,
+  });
+
+  final List<RecurringHeatmapDay> days;
+  final int? onTimeRate;
+  final VoidCallback onViewInsights;
+
+  @override
+  Widget build(BuildContext context) {
+    return SurfaceCard(
+      child: Row(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Expanded(
+            child: Column(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                Row(
+                  children: [
+                    Text(
+                      'Last 7 weeks',
+                      style: Theme.of(context).textTheme.titleSmall?.copyWith(
+                            fontWeight: FontWeight.w700,
+                          ),
+                    ),
+                    const Spacer(),
+                    GestureDetector(
+                      onTap: onViewInsights,
+                      child: const Text(
+                        'Insights',
+                        style: TextStyle(
+                          color: AppColors.primary,
+                          fontWeight: FontWeight.w600,
+                          fontSize: 13,
+                        ),
+                      ),
+                    ),
+                  ],
+                ),
+                const SizedBox(height: AppSpacing.sm),
+                _WeeklyHeatmap(days: days),
+              ],
+            ),
+          ),
+          if (onTimeRate != null) ...[
+            const SizedBox(width: AppSpacing.md),
+            Column(
+              children: [
+                Text(
+                  '$onTimeRate%',
+                  style: const TextStyle(
+                    fontWeight: FontWeight.w800,
+                    fontSize: 20,
+                    color: AppColors.textPrimary,
+                  ),
+                ),
+                const Text(
+                  'on-time',
+                  style: TextStyle(fontSize: 11, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ],
+        ],
+      ),
+    );
+  }
+}
+
+/// 7x7 grid of rounded squares, oldest day top-left, color intensity from
+/// each day's completion [RecurringHeatmapDay.rate].
+class _WeeklyHeatmap extends StatelessWidget {
+  const _WeeklyHeatmap({required this.days});
+
+  final List<RecurringHeatmapDay> days;
+
+  @override
+  Widget build(BuildContext context) {
+    if (days.isEmpty) {
+      return const SizedBox(
+        height: 70,
+        child: Center(
+          child: Text(
+            'Not enough history yet.',
+            style: TextStyle(fontSize: 12, color: AppColors.textMuted),
+          ),
+        ),
+      );
+    }
+    return Wrap(
+      spacing: 3,
+      runSpacing: 3,
+      children: [
+        for (final day in days)
+          Container(
+            width: 12,
+            height: 12,
+            decoration: BoxDecoration(
+              color: day.rate == null
+                  ? AppColors.border
+                  : AppColors.primary.withValues(
+                      alpha: (0.12 + (day.rate! / 100) * 0.78).clamp(0.12, 0.9),
+                    ),
+              borderRadius: BorderRadius.circular(3),
+            ),
+          ),
+      ],
+    );
+  }
+}
+
 /// Interactive day checklist: tick subtasks, mark runs done, snooze/skip,
 /// and complete the whole day. Mirrors the web RecurringDayDrawer.
 class _DaySheet extends ConsumerStatefulWidget {
@@ -814,6 +1091,7 @@ class _DaySheet extends ConsumerStatefulWidget {
 class _DaySheetState extends ConsumerState<_DaySheet> {
   late List<Task> _tasks;
   final Set<String> _expanded = {};
+  final Set<String> _expandedSubtasks = {};
   bool _busy = false;
   Timer? _peerSyncTimer;
   bool _peerSyncInFlight = false;
@@ -938,6 +1216,14 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
           .read(tasksRepositoryProvider)
           .updateTask(taskId: task.id, subtasks: subs);
       widget.onChanged();
+      // A full checklist IS the run's completion — no separate confirmation
+      // step needed once the last item is checked.
+      if (value && subs.isNotEmpty && subs.every((s) => s.completed)) {
+        final current = _tasks[ti];
+        if (!_isDone(current)) {
+          await _markDone(current);
+        }
+      }
     } catch (error) {
       if (mounted) setState(() => _tasks[ti] = prevTask);
       _snack('Could not update checklist: ${_msg(error)}');
@@ -989,69 +1275,14 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
             ? (preview != null && preview.isNotEmpty ? preview : 'Notes')
             : null,
         clearNote: !result.hasNotes,
+        commentCount: result.commentCount,
+        commenters: result.commenters,
+        noteAuthor: result.noteAuthor,
+        noteAt: result.noteAt,
       );
       setState(() => _tasks[taskIndex] = prevTask.copyWith(subtasks: subs));
     }
     widget.onChanged();
-  }
-
-  Future<void> _confirmDeleteSubtask(Task task, int subIndex) async {
-    if (_busy) return;
-    final ti = _tasks.indexWhere((t) => t.id == task.id);
-    if (ti < 0 || subIndex < 0 || subIndex >= _tasks[ti].subtasks.length) {
-      return;
-    }
-    final title = _tasks[ti].subtasks[subIndex].title.trim();
-    final confirmed = await showDialog<bool>(
-      context: context,
-      builder: (ctx) => AlertDialog(
-        title: const Text('Delete subtask'),
-        content: Text(
-          title.isEmpty
-              ? 'Remove this subtask from the checklist?'
-              : 'Remove "$title" from the checklist?',
-        ),
-        actions: [
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(false),
-            child: const Text('Cancel'),
-          ),
-          TextButton(
-            onPressed: () => Navigator.of(ctx).pop(true),
-            style: TextButton.styleFrom(foregroundColor: AppColors.danger),
-            child: const Text('Delete'),
-          ),
-        ],
-      ),
-    );
-    if (confirmed == true && mounted) {
-      await _deleteSubtask(task, subIndex);
-    }
-  }
-
-  Future<void> _deleteSubtask(Task task, int subIndex) async {
-    final ti = _tasks.indexWhere((t) => t.id == task.id);
-    if (ti < 0 || subIndex < 0 || subIndex >= _tasks[ti].subtasks.length) {
-      return;
-    }
-    final prevTask = _tasks[ti];
-    final subs = List<TaskSubtask>.from(prevTask.subtasks)..removeAt(subIndex);
-    setState(() {
-      _busy = true;
-      _tasks[ti] = prevTask.copyWith(subtasks: subs);
-    });
-    try {
-      await ref
-          .read(tasksRepositoryProvider)
-          .updateTask(taskId: task.id, subtasks: subs);
-      widget.onChanged();
-      _snack('Subtask deleted');
-    } catch (error) {
-      if (mounted) setState(() => _tasks[ti] = prevTask);
-      _snack('Could not delete subtask: ${_msg(error)}');
-    } finally {
-      if (mounted) setState(() => _busy = false);
-    }
   }
 
   Future<void> _markDone(Task task) async {
@@ -1078,15 +1309,40 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
   }
 
   Future<void> _snooze(Task task) async {
+    final orgId = _orgId;
+    if (orgId == null) return;
+    final base = task.dueDate != null
+        ? (DateTime.tryParse(task.dueDate!) ?? DateTime.now())
+        : DateTime.now();
+    final next = base.add(const Duration(days: 1));
+    final confirmed = await showDialog<bool>(
+      context: context,
+      builder: (ctx) => AlertDialog(
+        title: const Text('Snooze this run?'),
+        content: Text(
+          'Move "${task.title}" to tomorrow, ${DateFormat('MMM d').format(next)}. '
+          "You can't undo this from here.",
+        ),
+        actions: [
+          TextButton(
+            onPressed: () => Navigator.of(ctx).pop(false),
+            child: const Text('Cancel'),
+          ),
+          FilledButton(
+            onPressed: () => Navigator.of(ctx).pop(true),
+            child: const Text('Snooze'),
+          ),
+        ],
+      ),
+    );
+    if (confirmed != true || !mounted) return;
+
     setState(() => _busy = true);
     try {
-      final base = task.dueDate != null
-          ? (DateTime.tryParse(task.dueDate!) ?? DateTime.now())
-          : DateTime.now();
-      final next = base.add(const Duration(days: 1));
-      await ref
-          .read(tasksRepositoryProvider)
-          .updateTask(taskId: task.id, dueDate: next.toIso8601String());
+      await ref.read(recurringRepositoryProvider).snoozeOccurrence(
+            taskId: task.id,
+            organizationId: orgId,
+          );
       setState(() => _tasks.removeWhere((t) => t.id == task.id));
       widget.onChanged();
       _snack('Snoozed to tomorrow');
@@ -1352,8 +1608,8 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
     final isExpanded = _expanded.contains(task.id);
     final dayKey = DateTime(widget.day.year, widget.day.month, widget.day.day);
     final isPastDay = dayKey.isBefore(todayKey);
-    final canMarkDone =
-        !_busy && !_isDone(task) && (total == 0 || done == total);
+    final isDone = _isDone(task);
+    final canMarkDone = !_busy && !isDone && (total == 0 || done == total);
     final progress = total == 0 ? 0.0 : done / total;
 
     return Container(
@@ -1382,14 +1638,19 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
                     width: 36,
                     height: 36,
                     decoration: BoxDecoration(
-                      color:
-                          _priorityColor(task.priority).withValues(alpha: 0.12),
-                      borderRadius: BorderRadius.circular(10),
+                      color: isDone
+                          ? AppColors.successSoft
+                          : _priorityColor(task.priority)
+                              .withValues(alpha: 0.12),
+                      shape: isDone ? BoxShape.circle : BoxShape.rectangle,
+                      borderRadius: isDone ? null : BorderRadius.circular(10),
                     ),
                     child: Icon(
-                      Icons.event_repeat_rounded,
+                      isDone ? Icons.check_rounded : Icons.event_repeat_rounded,
                       size: 18,
-                      color: _priorityColor(task.priority),
+                      color: isDone
+                          ? AppColors.success
+                          : _priorityColor(task.priority),
                     ),
                   ),
                   const SizedBox(width: 12),
@@ -1405,38 +1666,63 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
                                   ),
                         ),
                         const SizedBox(height: 4),
-                        Row(
-                          children: [
-                            _statusBadge(task, todayKey),
-                            const SizedBox(width: 8),
-                            Expanded(
-                              child: Text(
-                                total == 0
-                                    ? 'No checklist'
-                                    : '$done of $total done',
-                                style: Theme.of(context)
-                                    .textTheme
-                                    .labelSmall
-                                    ?.copyWith(color: AppColors.textMuted),
-                                overflow: TextOverflow.ellipsis,
+                        // Once a run is done, one quiet line carries the
+                        // status — a pill, a progress bar and a checkmark all
+                        // saying the same thing is noise, not clarity.
+                        if (isDone)
+                          Text.rich(
+                            TextSpan(
+                              children: [
+                                const TextSpan(
+                                  text: 'Done',
+                                  style: TextStyle(
+                                    color: AppColors.success,
+                                    fontWeight: FontWeight.w700,
+                                  ),
+                                ),
+                                TextSpan(
+                                  text: ' · $done of $total',
+                                  style: const TextStyle(
+                                      color: AppColors.textMuted),
+                                ),
+                              ],
+                            ),
+                            style: Theme.of(context).textTheme.labelSmall,
+                          )
+                        else ...[
+                          Row(
+                            children: [
+                              _statusBadge(task, todayKey),
+                              const SizedBox(width: 8),
+                              Expanded(
+                                child: Text(
+                                  total == 0
+                                      ? 'No checklist'
+                                      : '$done of $total done',
+                                  style: Theme.of(context)
+                                      .textTheme
+                                      .labelSmall
+                                      ?.copyWith(color: AppColors.textMuted),
+                                  overflow: TextOverflow.ellipsis,
+                                ),
+                              ),
+                            ],
+                          ),
+                          if (total > 0) ...[
+                            const SizedBox(height: 8),
+                            ClipRRect(
+                              borderRadius: BorderRadius.circular(999),
+                              child: LinearProgressIndicator(
+                                value: progress,
+                                minHeight: 4,
+                                backgroundColor:
+                                    AppColors.border.withValues(alpha: 0.6),
+                                color: progress >= 1
+                                    ? AppColors.success
+                                    : AppColors.primary,
                               ),
                             ),
                           ],
-                        ),
-                        if (total > 0) ...[
-                          const SizedBox(height: 8),
-                          ClipRRect(
-                            borderRadius: BorderRadius.circular(999),
-                            child: LinearProgressIndicator(
-                              value: progress,
-                              minHeight: 4,
-                              backgroundColor:
-                                  AppColors.border.withValues(alpha: 0.6),
-                              color: progress >= 1
-                                  ? AppColors.success
-                                  : AppColors.primary,
-                            ),
-                          ),
                         ],
                       ],
                     ),
@@ -1482,14 +1768,13 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
                           if (idx >= 0) _toggleSubtask(task, idx, value);
                         },
                         onEditNote: () => _editSubtaskNote(task, subtask),
-                        onEdit: () => widget.onOpenDetails(task),
-                        onDelete: () {
-                          final idx = task.subtasks
-                              .indexWhere((s) => s.id == subtask.id);
-                          if (idx >= 0) _confirmDeleteSubtask(task, idx);
-                        },
                         enabled: !_busy,
-                        allowStructureEdit: !isPastDay,
+                        expanded: _expandedSubtasks.contains(subtask.id),
+                        onToggleExpanded: () => setState(() {
+                          if (!_expandedSubtasks.remove(subtask.id)) {
+                            _expandedSubtasks.add(subtask.id);
+                          }
+                        }),
                       ),
                   const SizedBox(height: 8),
                   if (isPastDay)
@@ -1502,49 +1787,113 @@ class _DaySheetState extends ConsumerState<_DaySheet> {
                             ),
                       ),
                     ),
-                  Row(
-                    children: [
-                      Expanded(
-                        child: FilledButton(
-                          onPressed: canMarkDone ? () => _markDone(task) : null,
-                          style: FilledButton.styleFrom(
-                            backgroundColor: AppColors.success,
-                            disabledBackgroundColor:
-                                AppColors.border.withValues(alpha: 0.5),
-                            foregroundColor: Colors.white,
-                            padding: const EdgeInsets.symmetric(vertical: 10),
-                            shape: RoundedRectangleBorder(
-                              borderRadius: BorderRadius.circular(12),
-                            ),
-                          ),
-                          child: const Text('Mark done'),
-                        ),
-                      ),
-                      const SizedBox(width: 8),
-                      if (!isPastDay) ...[
-                        _RunIconAction(
-                          tooltip: 'Snooze',
-                          icon: Icons.snooze_rounded,
-                          onPressed: _busy ? null : () => _snooze(task),
-                        ),
-                        _RunIconAction(
-                          tooltip: 'Skip',
-                          icon: Icons.skip_next_rounded,
-                          onPressed: _busy ? null : () => _skip(task),
-                        ),
-                      ],
-                      _RunIconAction(
-                        tooltip: 'Details',
+                  if (isDone)
+                    // Snooze/Skip don't mean anything once a run is already
+                    // done — a finished item only ever needs "Open".
+                    Align(
+                      alignment: Alignment.centerRight,
+                      child: _GhostTextAction(
+                        label: 'Open',
                         icon: Icons.open_in_new_rounded,
                         onPressed: () => widget.onOpenDetails(task),
                       ),
-                    ],
-                  ),
+                    )
+                  else
+                    Row(
+                      children: [
+                        // A checklist derives its own completion — the last
+                        // checkbox finishes the run automatically (see
+                        // _toggleSubtask). This manual button only matters for
+                        // a run with no checklist at all, where nothing would
+                        // otherwise ever trigger completion.
+                        if (total == 0) ...[
+                          Expanded(
+                            child: FilledButton(
+                              onPressed:
+                                  canMarkDone ? () => _markDone(task) : null,
+                              style: FilledButton.styleFrom(
+                                backgroundColor: AppColors.success,
+                                disabledBackgroundColor:
+                                    AppColors.border.withValues(alpha: 0.5),
+                                foregroundColor: Colors.white,
+                                padding:
+                                    const EdgeInsets.symmetric(vertical: 10),
+                                shape: RoundedRectangleBorder(
+                                  borderRadius: BorderRadius.circular(12),
+                                ),
+                              ),
+                              child: const Text('Mark done'),
+                            ),
+                          ),
+                          const SizedBox(width: 8),
+                        ],
+                        if (!isPastDay) ...[
+                          _RunIconAction(
+                            tooltip: 'Snooze',
+                            icon: Icons.snooze_rounded,
+                            onPressed: _busy ? null : () => _snooze(task),
+                          ),
+                          _RunIconAction(
+                            tooltip: 'Skip',
+                            icon: Icons.not_interested_rounded,
+                            onPressed: _busy ? null : () => _skip(task),
+                          ),
+                        ],
+                        _RunIconAction(
+                          tooltip: 'Details',
+                          icon: Icons.open_in_new_rounded,
+                          onPressed: () => widget.onOpenDetails(task),
+                        ),
+                      ],
+                    ),
                 ],
               ),
             ),
           ],
         ],
+      ),
+    );
+  }
+}
+
+/// A quiet text+icon action with no border at rest — for the one action a
+/// finished run still needs, where a bordered icon square would overstate it.
+class _GhostTextAction extends StatelessWidget {
+  const _GhostTextAction({
+    required this.label,
+    required this.icon,
+    required this.onPressed,
+  });
+
+  final String label;
+  final IconData icon;
+  final VoidCallback? onPressed;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onPressed,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
+          child: Row(
+            mainAxisSize: MainAxisSize.min,
+            children: [
+              Text(
+                label,
+                style: const TextStyle(
+                  fontSize: 13,
+                  fontWeight: FontWeight.w600,
+                  color: AppColors.textSecondary,
+                ),
+              ),
+              const SizedBox(width: 6),
+              Icon(icon, size: 16, color: AppColors.textSecondary),
+            ],
+          ),
+        ),
       ),
     );
   }
@@ -1599,28 +1948,42 @@ class _SubtaskRow extends StatelessWidget {
     required this.subtask,
     required this.onToggle,
     required this.onEditNote,
-    required this.onEdit,
-    required this.onDelete,
     required this.enabled,
-    this.allowStructureEdit = true,
+    required this.expanded,
+    required this.onToggleExpanded,
   });
 
   final TaskSubtask subtask;
   final ValueChanged<bool> onToggle;
   final VoidCallback onEditNote;
-  final VoidCallback onEdit;
-  final VoidCallback onDelete;
   final bool enabled;
-  final bool allowStructureEdit;
+  final bool expanded;
+  final VoidCallback onToggleExpanded;
 
   @override
   Widget build(BuildContext context) {
+    if (expanded) {
+      return Padding(
+        padding: const EdgeInsets.symmetric(vertical: 4),
+        child: _ExpandedSubtaskCard(
+          subtask: subtask,
+          onToggle: onToggle,
+          onEditNote: onEditNote,
+          onCollapse: onToggleExpanded,
+          enabled: enabled,
+        ),
+      );
+    }
+
     final completed = subtask.completed;
     final note = subtask.note?.trim();
     final hasNote = note != null && note.isNotEmpty;
     final dueTime = subtask.dueTime?.trim();
     final hasTime = dueTime != null && dueTime.isNotEmpty;
     final doneAtLabel = _completedAtLabel(subtask);
+    final mutedLabelStyle = Theme.of(context).textTheme.labelSmall?.copyWith(
+          color: AppColors.textMuted,
+        );
 
     return Padding(
       padding: const EdgeInsets.symmetric(vertical: 2),
@@ -1632,6 +1995,7 @@ class _SubtaskRow extends StatelessWidget {
           child: Padding(
             padding: const EdgeInsets.fromLTRB(4, 6, 2, 6),
             child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
               children: [
                 SizedBox(
                   width: 28,
@@ -1652,75 +2016,336 @@ class _SubtaskRow extends StatelessWidget {
                   child: Column(
                     crossAxisAlignment: CrossAxisAlignment.start,
                     children: [
-                      Text(
-                        subtask.title,
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              fontWeight: FontWeight.w500,
-                              color: completed
-                                  ? AppColors.textMuted
-                                  : AppColors.textPrimary,
-                              decoration:
-                                  completed ? TextDecoration.lineThrough : null,
-                            ),
-                      ),
-                      if (hasTime || hasNote) ...[
-                        const SizedBox(height: 2),
-                        Text(
-                          [
-                            if (hasTime) dueTime,
-                            if (hasNote) 'Notes',
-                          ].join(' · '),
-                          style:
-                              Theme.of(context).textTheme.labelSmall?.copyWith(
-                                    color: AppColors.textMuted,
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              subtask.title,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: Theme.of(context)
+                                  .textTheme
+                                  .bodyMedium
+                                  ?.copyWith(
+                                    fontWeight: FontWeight.w500,
+                                    color: completed
+                                        ? AppColors.textMuted
+                                        : AppColors.textPrimary,
+                                    decoration: completed
+                                        ? TextDecoration.lineThrough
+                                        : null,
                                   ),
-                        ),
-                      ],
+                            ),
+                          ),
+                          if (hasTime) ...[
+                            const SizedBox(width: 6),
+                            Text(dueTime, style: mutedLabelStyle),
+                          ],
+                          if (doneAtLabel != null) ...[
+                            const SizedBox(width: 8),
+                            Text(doneAtLabel, style: mutedLabelStyle),
+                          ],
+                        ],
+                      ),
+                      const SizedBox(height: 6),
+                      _SubtaskNotePreview(
+                        hasNote: hasNote,
+                        note: note,
+                        author: subtask.noteAuthor,
+                        commentAt: subtask.noteAt,
+                        commentCount: subtask.commentCount,
+                        enabled: enabled,
+                        onTap: onEditNote,
+                      ),
                     ],
                   ),
                 ),
-                if (doneAtLabel != null) ...[
-                  const SizedBox(width: 4),
-                  _DoneAtChip(label: doneAtLabel),
-                ],
-                PopupMenuButton<_SubtaskMenuAction>(
-                  tooltip: 'More',
-                  enabled: enabled,
-                  padding: EdgeInsets.zero,
-                  icon: Icon(
-                    Icons.more_horiz_rounded,
-                    color: AppColors.textMuted.withValues(alpha: 0.9),
-                  ),
-                  onSelected: (action) {
-                    switch (action) {
-                      case _SubtaskMenuAction.note:
-                        onEditNote();
-                      case _SubtaskMenuAction.edit:
-                        onEdit();
-                      case _SubtaskMenuAction.delete:
-                        if (allowStructureEdit) onDelete();
-                    }
-                  },
-                  itemBuilder: (context) => [
-                    PopupMenuItem(
-                      value: _SubtaskMenuAction.note,
-                      child: Text(hasNote ? 'Notes' : 'Add note'),
-                    ),
-                    const PopupMenuItem(
-                      value: _SubtaskMenuAction.edit,
-                      child: Text('Edit'),
-                    ),
-                    if (allowStructureEdit)
-                      const PopupMenuItem(
-                        value: _SubtaskMenuAction.delete,
-                        child: Text('Delete'),
-                      ),
-                  ],
+                _ExpandChevronButton(
+                  expanded: false,
+                  onTap: onToggleExpanded,
                 ),
               ],
             ),
           ),
         ),
+      ),
+    );
+  }
+}
+
+/// Small unfold/fold affordance that toggles a single checklist item between
+/// its compact row and the full "completed" card — a separate tap target
+/// nested inside the row's own InkWell, same pattern as the note-preview chip.
+class _ExpandChevronButton extends StatelessWidget {
+  const _ExpandChevronButton({required this.expanded, required this.onTap});
+
+  final bool expanded;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    return Material(
+      color: Colors.transparent,
+      child: InkWell(
+        onTap: onTap,
+        borderRadius: BorderRadius.circular(8),
+        child: Padding(
+          padding: const EdgeInsets.all(4),
+          child: Icon(
+            expanded ? Icons.unfold_less_rounded : Icons.unfold_more_rounded,
+            size: 16,
+            color: AppColors.textMuted,
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// The full "completed item" card shown when a single checklist item is
+/// expanded — status + title + who completed it, then its latest comment
+/// with a count pill, then a footer note. Collapses back to the compact
+/// row via the same chevron used to open it. No "open task" action here —
+/// the run card right below already has one, and both would open the same
+/// task detail sheet.
+class _ExpandedSubtaskCard extends StatelessWidget {
+  const _ExpandedSubtaskCard({
+    required this.subtask,
+    required this.onToggle,
+    required this.onEditNote,
+    required this.onCollapse,
+    required this.enabled,
+  });
+
+  final TaskSubtask subtask;
+  final ValueChanged<bool> onToggle;
+  final VoidCallback onEditNote;
+  final VoidCallback onCollapse;
+  final bool enabled;
+
+  @override
+  Widget build(BuildContext context) {
+    final completed = subtask.completed;
+    final note = subtask.note?.trim();
+    final hasNote = note != null && note.isNotEmpty;
+    final author = subtask.noteAuthor;
+    final timeLabel = _commentAtLabel(subtask.noteAt);
+    final completedAtLabel = _completedAtLabel(subtask);
+    final dueTime = subtask.dueTime?.trim();
+    final completedByName = subtask.completionRecord?.employeeName.trim();
+    final hasCompletedBy =
+        completed && completedByName != null && completedByName.isNotEmpty;
+    final updatedLabel = _relativeUpdateLabel(subtask.updatedAt);
+    final displayCommentCount =
+        subtask.commentCount > 0 ? subtask.commentCount : (hasNote ? 1 : 0);
+
+    return Container(
+      padding: const EdgeInsets.fromLTRB(14, 14, 14, 12),
+      decoration: BoxDecoration(
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(16),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.85)),
+      ),
+      child: Column(
+        crossAxisAlignment: CrossAxisAlignment.start,
+        children: [
+          Row(
+            children: [
+              Expanded(
+                child: InkWell(
+                  onTap: enabled ? () => onToggle(!completed) : null,
+                  borderRadius: BorderRadius.circular(20),
+                  child: Row(
+                    mainAxisSize: MainAxisSize.min,
+                    children: [
+                      Container(
+                        width: 22,
+                        height: 22,
+                        decoration: BoxDecoration(
+                          shape: BoxShape.circle,
+                          color: completed
+                              ? AppColors.success
+                              : Colors.transparent,
+                          border: completed
+                              ? null
+                              : Border.all(color: AppColors.border, width: 1.5),
+                        ),
+                        child: completed
+                            ? const Icon(Icons.check_rounded,
+                                size: 14, color: Colors.white)
+                            : null,
+                      ),
+                      const SizedBox(width: 8),
+                      Text(
+                        completed ? 'COMPLETED' : 'PENDING',
+                        style: const TextStyle(
+                          fontSize: 12,
+                          fontWeight: FontWeight.w700,
+                          letterSpacing: 0.6,
+                          color: AppColors.textSecondary,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ),
+              if (completedAtLabel != null)
+                Text(completedAtLabel,
+                    style: const TextStyle(
+                        fontSize: 13, color: AppColors.textMuted))
+              else if (dueTime != null && dueTime.isNotEmpty)
+                Text(dueTime,
+                    style: const TextStyle(
+                        fontSize: 13, color: AppColors.textMuted)),
+              _ExpandChevronButton(expanded: true, onTap: onCollapse),
+            ],
+          ),
+          const SizedBox(height: 10),
+          Text(
+            subtask.title,
+            style: const TextStyle(
+              fontSize: 19,
+              fontWeight: FontWeight.w800,
+              color: AppColors.textPrimary,
+            ),
+          ),
+          if (hasCompletedBy) ...[
+            const SizedBox(height: 10),
+            Row(
+              children: [
+                const Icon(Icons.person_outline_rounded,
+                    size: 16, color: AppColors.textMuted),
+                const SizedBox(width: 6),
+                Text(
+                  'Completed by $completedByName',
+                  style:
+                      const TextStyle(fontSize: 13, color: AppColors.textMuted),
+                ),
+              ],
+            ),
+          ],
+          const SizedBox(height: 14),
+          Divider(height: 1, color: AppColors.border.withValues(alpha: 0.6)),
+          const SizedBox(height: 14),
+          Row(
+            children: [
+              const Icon(Icons.chat_bubble_outline_rounded,
+                  size: 16, color: AppColors.warning),
+              const SizedBox(width: 6),
+              const Text(
+                'Latest comment',
+                style: TextStyle(
+                  fontSize: 14,
+                  fontWeight: FontWeight.w700,
+                  color: AppColors.textPrimary,
+                ),
+              ),
+              const Spacer(),
+              if (displayCommentCount > 0)
+                Container(
+                  padding:
+                      const EdgeInsets.symmetric(horizontal: 10, vertical: 4),
+                  decoration: BoxDecoration(
+                    color: AppColors.warningSoft,
+                    borderRadius: BorderRadius.circular(999),
+                  ),
+                  child: Text(
+                    '$displayCommentCount comment${displayCommentCount == 1 ? '' : 's'}',
+                    style: const TextStyle(
+                      fontSize: 12,
+                      fontWeight: FontWeight.w700,
+                      color: AppColors.warning,
+                    ),
+                  ),
+                ),
+            ],
+          ),
+          const SizedBox(height: 10),
+          if (hasNote) ...[
+            if (author != null) ...[
+              Row(
+                crossAxisAlignment: CrossAxisAlignment.start,
+                children: [
+                  UserAvatar(
+                    user: AuthUser(
+                      id: author.id,
+                      email: '',
+                      fullName: author.name,
+                      avatarUrl: author.avatarUrl,
+                    ),
+                    size: 32,
+                  ),
+                  const SizedBox(width: 10),
+                  Expanded(
+                    child: Column(
+                      crossAxisAlignment: CrossAxisAlignment.start,
+                      children: [
+                        Text(
+                          author.name,
+                          style: const TextStyle(
+                            fontSize: 14.5,
+                            fontWeight: FontWeight.w700,
+                            color: AppColors.textPrimary,
+                          ),
+                        ),
+                        if (timeLabel != null) ...[
+                          const SizedBox(height: 1),
+                          Text(
+                            timeLabel,
+                            style: const TextStyle(
+                                fontSize: 12.5, color: AppColors.textMuted),
+                          ),
+                        ],
+                      ],
+                    ),
+                  ),
+                ],
+              ),
+              const SizedBox(height: 8),
+            ],
+            Text(
+              '"$note"',
+              style: const TextStyle(
+                fontSize: 14,
+                color: AppColors.textPrimary,
+                height: 1.35,
+              ),
+            ),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _GhostTextAction(
+                label: 'View discussion',
+                icon: Icons.open_in_new_rounded,
+                onPressed: enabled ? onEditNote : null,
+              ),
+            ),
+          ] else ...[
+            const Text(
+              'No comments yet.',
+              style: TextStyle(fontSize: 13.5, color: AppColors.textMuted),
+            ),
+            const SizedBox(height: 10),
+            Align(
+              alignment: Alignment.centerRight,
+              child: _GhostTextAction(
+                label: 'Add note',
+                icon: Icons.add_comment_outlined,
+                onPressed: enabled ? onEditNote : null,
+              ),
+            ),
+          ],
+          if (updatedLabel != null) ...[
+            const SizedBox(height: 14),
+            Divider(height: 1, color: AppColors.border.withValues(alpha: 0.6)),
+            const SizedBox(height: 10),
+            Text(
+              updatedLabel,
+              style:
+                  const TextStyle(fontSize: 12.5, color: AppColors.textMuted),
+            ),
+          ],
+        ],
       ),
     );
   }
@@ -1732,34 +2357,245 @@ String? _completedAtLabel(TaskSubtask subtask) {
   if (raw == null || raw.isEmpty) return null;
   final parsed = DateTime.tryParse(raw);
   if (parsed == null) return null;
-  return DateFormat('h:mm a').format(parsed.toLocal());
+  return DateFormat('MMM d, h:mm a').format(parsed.toLocal());
 }
 
-class _DoneAtChip extends StatelessWidget {
-  const _DoneAtChip({required this.label});
+String? _commentAtLabel(String? iso) {
+  if (iso == null || iso.isEmpty) return null;
+  final parsed = DateTime.tryParse(iso);
+  if (parsed == null) return null;
+  return DateFormat('MMM d, h:mm a').format(parsed.toLocal());
+}
 
-  final String label;
+/// "Activity updated ..." footer label for the expanded checklist-item card.
+String? _relativeUpdateLabel(String? iso) {
+  if (iso == null || iso.isEmpty) return null;
+  final parsed = DateTime.tryParse(iso);
+  if (parsed == null) return null;
+  final diff = DateTime.now().difference(parsed.toLocal());
+  if (diff.inSeconds < 60) return 'Activity updated just now';
+  if (diff.inMinutes < 60) {
+    return 'Activity updated ${diff.inMinutes} min ago';
+  }
+  if (diff.inHours < 24) {
+    return 'Activity updated ${diff.inHours} hr${diff.inHours == 1 ? '' : 's'} ago';
+  }
+  if (diff.inDays < 7) {
+    return 'Activity updated ${diff.inDays} day${diff.inDays == 1 ? '' : 's'} ago';
+  }
+  return 'Activity updated ${DateFormat('MMM d').format(parsed.toLocal())}';
+}
+
+/// A checklist item's note/comment thread, shown as a tappable preview chip
+/// (latest commenter + when + what they said) instead of a bare icon+count —
+/// seeing the actual content is usually enough on its own, no tap needed.
+/// Falls back to a small muted icon when there's nothing to preview yet.
+class _SubtaskNotePreview extends StatelessWidget {
+  const _SubtaskNotePreview({
+    required this.hasNote,
+    required this.note,
+    required this.author,
+    required this.commentAt,
+    required this.commentCount,
+    required this.enabled,
+    required this.onTap,
+  });
+
+  final bool hasNote;
+  final String? note;
+  final SubtaskCommenter? author;
+  final String? commentAt;
+  final int commentCount;
+  final bool enabled;
+  final VoidCallback onTap;
 
   @override
   Widget build(BuildContext context) {
+    if (!hasNote) {
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(8),
+          child: const Padding(
+            padding: EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+            child: Icon(
+              Icons.sticky_note_2_rounded,
+              size: 13,
+              color: AppColors.textMuted,
+            ),
+          ),
+        ),
+      );
+    }
+
+    if (author == null) {
+      // Has a note/comments, but no author stamped on it yet (older item,
+      // written before this field existed server-side) — keep the old
+      // compact icon+count rather than lose the indicator entirely.
+      return Material(
+        color: Colors.transparent,
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(8),
+          child: Padding(
+            padding: const EdgeInsets.symmetric(vertical: 2, horizontal: 2),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                const Icon(
+                  Icons.sticky_note_2_rounded,
+                  size: 13,
+                  color: AppColors.warning,
+                ),
+                if (commentCount > 0) ...[
+                  const SizedBox(width: 4),
+                  Text(
+                    '$commentCount',
+                    style: const TextStyle(
+                      fontSize: 11,
+                      fontWeight: FontWeight.w600,
+                      color: AppColors.textMuted,
+                    ),
+                  ),
+                ],
+              ],
+            ),
+          ),
+        ),
+      );
+    }
+
+    final timeLabel = _commentAtLabel(commentAt);
+    final author_ = author!;
+
     return Container(
-      padding: const EdgeInsets.symmetric(horizontal: 8, vertical: 3),
       decoration: BoxDecoration(
-        color: AppColors.success.withValues(alpha: 0.12),
-        borderRadius: BorderRadius.circular(999),
+        color: Colors.white,
+        borderRadius: BorderRadius.circular(14),
+        border: Border.all(color: AppColors.border.withValues(alpha: 0.9)),
       ),
-      child: Row(
-        mainAxisSize: MainAxisSize.min,
+      child: Material(
+        color: Colors.transparent,
+        borderRadius: BorderRadius.circular(14),
+        child: InkWell(
+          onTap: enabled ? onTap : null,
+          borderRadius: BorderRadius.circular(14),
+          child: Padding(
+            padding: const EdgeInsets.fromLTRB(6, 6, 10, 6),
+            child: Row(
+              crossAxisAlignment: CrossAxisAlignment.start,
+              children: [
+                UserAvatar(
+                  user: AuthUser(
+                    id: author_.id,
+                    email: '',
+                    fullName: author_.name,
+                    avatarUrl: author_.avatarUrl,
+                  ),
+                  size: 22,
+                ),
+                const SizedBox(width: 8),
+                Expanded(
+                  child: Column(
+                    crossAxisAlignment: CrossAxisAlignment.start,
+                    children: [
+                      Row(
+                        children: [
+                          Expanded(
+                            child: Text(
+                              author_.name,
+                              maxLines: 1,
+                              overflow: TextOverflow.ellipsis,
+                              style: const TextStyle(
+                                fontSize: 12.5,
+                                fontWeight: FontWeight.w700,
+                                color: Color(0xFF334155),
+                              ),
+                            ),
+                          ),
+                          if (commentCount > 0) ...[
+                            const SizedBox(width: 4),
+                            _CommentCountBadge(count: commentCount),
+                          ],
+                          const SizedBox(width: 2),
+                          const Icon(
+                            Icons.chevron_right_rounded,
+                            size: 14,
+                            color: AppColors.textMuted,
+                          ),
+                        ],
+                      ),
+                      if (timeLabel != null) ...[
+                        const SizedBox(height: 1),
+                        Text(
+                          timeLabel,
+                          style: const TextStyle(
+                            fontSize: 11,
+                            fontWeight: FontWeight.w500,
+                            color: AppColors.textMuted,
+                          ),
+                        ),
+                      ],
+                      const SizedBox(height: 4),
+                      Text(
+                        '"$note"',
+                        maxLines: 2,
+                        overflow: TextOverflow.ellipsis,
+                        style: const TextStyle(
+                          fontSize: 12.5,
+                          color: Color(0xFF475569),
+                          height: 1.3,
+                        ),
+                      ),
+                    ],
+                  ),
+                ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
+/// A small comment-count badge shaped like a speech bubble — white fill with
+/// a colored outline (built from two stacked glyphs, since an Icon can't
+/// have separate fill/stroke colors) and the count centered inside.
+class _CommentCountBadge extends StatelessWidget {
+  const _CommentCountBadge({required this.count});
+
+  final int count;
+
+  @override
+  Widget build(BuildContext context) {
+    return SizedBox(
+      width: 22,
+      height: 20,
+      child: Stack(
+        alignment: Alignment.center,
         children: [
-          const Icon(Icons.check_circle_rounded,
-              size: 11, color: AppColors.success),
-          const SizedBox(width: 4),
-          Text(
-            label,
-            style: const TextStyle(
-              fontSize: 10,
-              fontWeight: FontWeight.w700,
-              color: AppColors.success,
+          const Icon(
+            Icons.chat_bubble_rounded,
+            size: 20,
+            color: AppColors.warning,
+          ),
+          const Icon(
+            Icons.chat_bubble_rounded,
+            size: 15,
+            color: Colors.white,
+          ),
+          Positioned(
+            top: 1,
+            child: Text(
+              '$count',
+              style: const TextStyle(
+                fontSize: 9,
+                fontWeight: FontWeight.w700,
+                color: AppColors.warning,
+                height: 1,
+              ),
             ),
           ),
         ],
@@ -1767,8 +2603,6 @@ class _DoneAtChip extends StatelessWidget {
     );
   }
 }
-
-enum _SubtaskMenuAction { note, edit, delete }
 
 /// Read-only card for a projected upcoming run (not yet a real task).
 class _ProjectedRunCard extends StatelessWidget {
@@ -1817,6 +2651,14 @@ class _ProjectedRunCard extends StatelessWidget {
                   'Upcoming · ${_cadenceLabel(run.repeatType)}',
                   style: Theme.of(context).textTheme.labelSmall?.copyWith(
                         color: AppColors.textMuted,
+                      ),
+                ),
+                const SizedBox(height: 4),
+                Text(
+                  'Checklist appears once this run is generated, closer to its date.',
+                  style: Theme.of(context).textTheme.labelSmall?.copyWith(
+                        color: AppColors.textMuted,
+                        fontStyle: FontStyle.italic,
                       ),
                 ),
               ],

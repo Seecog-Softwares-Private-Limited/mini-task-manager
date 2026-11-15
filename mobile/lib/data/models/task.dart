@@ -4,6 +4,27 @@ import '../../core/utils/calendar_date.dart';
 import '../../core/utils/html_plain_text.dart';
 import 'subtask_completion_record.dart';
 
+/// One of a checklist item's recent commenters, for the row's avatar stack.
+class SubtaskCommenter {
+  const SubtaskCommenter({
+    required this.id,
+    required this.name,
+    this.avatarUrl,
+  });
+
+  final String id;
+  final String name;
+  final String? avatarUrl;
+
+  factory SubtaskCommenter.fromJson(Map<String, dynamic> json) {
+    return SubtaskCommenter(
+      id: json['id']?.toString() ?? '',
+      name: json['name']?.toString() ?? 'User',
+      avatarUrl: _nullableString(json['avatarUrl']),
+    );
+  }
+}
+
 class TaskSubtask {
   const TaskSubtask({
     required this.id,
@@ -26,6 +47,10 @@ class TaskSubtask {
     this.assignedAt,
     this.completedAt,
     this.note,
+    this.commentCount = 0,
+    this.commenters = const [],
+    this.noteAuthor,
+    this.noteAt,
     this.requireLocation = false,
   });
 
@@ -37,6 +62,7 @@ class TaskSubtask {
   final List<String> assigneeIds;
   final String? dueDate;
   final String? dueTime;
+
   /// Minutes before [dueTime] to notify assignees. null = inherit ritual / off.
   final int? notifyMinutesBefore;
   final String? status;
@@ -45,15 +71,32 @@ class TaskSubtask {
   final SubtaskCompletionRecord? completionRecord;
   final String? reporterId;
   final String? createdAt;
+
   /// Bumped on status / meaningful edits so the item rises within its list bucket.
   final String? updatedAt;
+
   /// User who last edited this checklist item.
   final String? updatedBy;
+
   /// When assignees on this item were last changed.
   final String? assignedAt;
+
   /// ISO timestamp when marked done (lightweight; survives when full record is omitted).
   final String? completedAt;
   final String? note;
+
+  /// Denormalized total comment count (roots + replies) for Planner row badges.
+  final int commentCount;
+
+  /// Up to 2 most-recent distinct commenters, newest first.
+  final List<SubtaskCommenter> commenters;
+
+  /// Author of [note] (the latest comment) — pairs with it so the preview
+  /// row never shows a name/time from a different comment than the text.
+  final SubtaskCommenter? noteAuthor;
+
+  /// ISO timestamp [note]'s comment was posted.
+  final String? noteAt;
   final bool requireLocation;
 
   /// Best available completion timestamp for UI chips.
@@ -73,9 +116,8 @@ class TaskSubtask {
     } else if (rawRecord is Map) {
       recordMap = Map<String, dynamic>.from(rawRecord);
     }
-    final record = recordMap != null
-        ? SubtaskCompletionRecord.fromJson(recordMap)
-        : null;
+    final record =
+        recordMap != null ? SubtaskCompletionRecord.fromJson(recordMap) : null;
     final completedAt = _nullableString(json['completedAt']) ??
         (record?.completedAt.trim().isNotEmpty == true
             ? record!.completedAt
@@ -101,6 +143,16 @@ class TaskSubtask {
       assignedAt: _nullableString(json['assignedAt']),
       completedAt: completedAt,
       note: _nullableString(json['note']),
+      commentCount: _nullableInt(json['commentCount']) ?? 0,
+      commenters: (json['commenters'] as List<dynamic>? ?? const [])
+          .whereType<Map<String, dynamic>>()
+          .map(SubtaskCommenter.fromJson)
+          .toList(),
+      noteAuthor: json['noteAuthor'] is Map
+          ? SubtaskCommenter.fromJson(
+              Map<String, dynamic>.from(json['noteAuthor'] as Map))
+          : null,
+      noteAt: _nullableString(json['noteAt']),
       requireLocation: json['requireLocation'] == true,
     );
   }
@@ -192,6 +244,10 @@ class TaskSubtask {
     bool clearCompletedAt = false,
     String? note,
     bool clearNote = false,
+    int? commentCount,
+    List<SubtaskCommenter>? commenters,
+    SubtaskCommenter? noteAuthor,
+    String? noteAt,
     bool clearDueDate = false,
     bool clearDueTime = false,
     bool? requireLocation,
@@ -212,16 +268,20 @@ class TaskSubtask {
       status: status ?? this.status,
       priority: priority ?? this.priority,
       statusId: statusId ?? this.statusId,
-      completionRecord:
-          clearCompletionRecord ? null : (completionRecord ?? this.completionRecord),
+      completionRecord: clearCompletionRecord
+          ? null
+          : (completionRecord ?? this.completionRecord),
       reporterId: reporterId ?? this.reporterId,
       createdAt: createdAt ?? this.createdAt,
       updatedAt: updatedAt ?? this.updatedAt,
       updatedBy: updatedBy ?? this.updatedBy,
       assignedAt: assignedAt ?? this.assignedAt,
-      completedAt:
-          clearCompletedAt ? null : (completedAt ?? this.completedAt),
+      completedAt: clearCompletedAt ? null : (completedAt ?? this.completedAt),
       note: clearNote ? null : (note ?? this.note),
+      commentCount: commentCount ?? this.commentCount,
+      commenters: commenters ?? this.commenters,
+      noteAuthor: noteAuthor ?? this.noteAuthor,
+      noteAt: noteAt ?? this.noteAt,
       requireLocation: requireLocation ?? this.requireLocation,
     );
   }
@@ -407,7 +467,10 @@ String? _nullableDateString(dynamic value) {
 
 List<String> _parseStringList(dynamic raw) {
   if (raw is! List) return const [];
-  return raw.map((item) => item.toString()).where((item) => item.isNotEmpty).toList();
+  return raw
+      .map((item) => item.toString())
+      .where((item) => item.isNotEmpty)
+      .toList();
 }
 
 List<TaskSubtask> _parseSubtasks(dynamic rawSubtasks) {

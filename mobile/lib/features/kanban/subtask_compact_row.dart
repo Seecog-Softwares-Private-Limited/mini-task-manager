@@ -5,6 +5,7 @@ import 'package:intl/intl.dart';
 import '../../core/api/api_client.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../data/models/login_response.dart';
 import '../../data/models/project_member.dart';
 import '../../data/models/task.dart';
 import '../../shared/widgets/user_avatar.dart';
@@ -62,12 +63,10 @@ class SubtaskCompactRow extends StatelessWidget {
         subtask.title.trim().isEmpty ? 'New subtask' : subtask.title.trim();
     final isEmptyTitle = subtask.title.trim().isEmpty;
     final assigneeIds = _assigneeIdsOf(subtask);
-    final assigneeMembers = assigneeIds
-        .map(_findMember)
-        .whereType<ProjectMember>()
-        .toList();
-    final showAssignees =
-        assigneeMembers.isNotEmpty || (showUnassignedChip && canChangeAssignees);
+    final assigneeMembers =
+        assigneeIds.map(_findMember).whereType<ProjectMember>().toList();
+    final showAssignees = assigneeMembers.isNotEmpty ||
+        (showUnassignedChip && canChangeAssignees);
     final doneAtLabel = _completedAtLabel(subtask);
 
     return Container(
@@ -105,12 +104,13 @@ class SubtaskCompactRow extends StatelessWidget {
                             height: 22,
                             child: Checkbox(
                               value: subtask.completed,
-                              onChanged: !enabled || !canComplete || isEmptyTitle
-                                  ? null
-                                  : (value) {
-                                      if (value == null) return;
-                                      onToggleComplete(value);
-                                    },
+                              onChanged:
+                                  !enabled || !canComplete || isEmptyTitle
+                                      ? null
+                                      : (value) {
+                                          if (value == null) return;
+                                          onToggleComplete(value);
+                                        },
                               materialTapTargetSize:
                                   MaterialTapTargetSize.shrinkWrap,
                               visualDensity: VisualDensity.compact,
@@ -129,7 +129,8 @@ class SubtaskCompactRow extends StatelessWidget {
                               style: TextStyle(
                                 fontSize: 10,
                                 fontWeight: FontWeight.w700,
-                                color: AppColors.primary.withValues(alpha: 0.55),
+                                color:
+                                    AppColors.primary.withValues(alpha: 0.55),
                                 height: 1,
                                 letterSpacing: 0.1,
                               ),
@@ -181,8 +182,8 @@ class SubtaskCompactRow extends StatelessWidget {
                                         decoration: subtask.completed
                                             ? TextDecoration.lineThrough
                                             : TextDecoration.none,
-                                        decorationColor:
-                                            AppColors.textMuted.withValues(alpha: 0.5),
+                                        decorationColor: AppColors.textMuted
+                                            .withValues(alpha: 0.5),
                                       ),
                                 ),
                                 if (subtask.dueDate != null &&
@@ -211,6 +212,36 @@ class SubtaskCompactRow extends StatelessWidget {
                                           color: Color(0xFF444444),
                                           letterSpacing: 0,
                                           height: 1,
+                                        ),
+                                      ),
+                                    ],
+                                  ),
+                                ],
+                                if (subtask.commentCount > 0) ...[
+                                  const SizedBox(height: 3),
+                                  Row(
+                                    mainAxisSize: MainAxisSize.min,
+                                    children: [
+                                      // Icon always visible — never a bare
+                                      // avatar with no context.
+                                      const Icon(
+                                        Icons.sticky_note_2_rounded,
+                                        size: 11,
+                                        color: AppColors.warning,
+                                      ),
+                                      if (subtask.commenters.isNotEmpty) ...[
+                                        const SizedBox(width: 4),
+                                        _CommenterAvatarStack(
+                                          commenters: subtask.commenters,
+                                        ),
+                                      ],
+                                      const SizedBox(width: 4),
+                                      Text(
+                                        '${subtask.commentCount}',
+                                        style: const TextStyle(
+                                          fontSize: 10,
+                                          fontWeight: FontWeight.w600,
+                                          color: AppColors.textMuted,
                                         ),
                                       ),
                                     ],
@@ -265,6 +296,49 @@ class SubtaskCompactRow extends StatelessWidget {
       title: 'Assign to task member',
       showDoneButton: true,
       onSelectionChanged: onAssigneesChanged,
+    );
+  }
+}
+
+/// Up to 2 overlapping commenter avatars, newest first — matches the
+/// Recurring Calendar row's comment indicator, for parity across both
+/// checklist surfaces.
+class _CommenterAvatarStack extends StatelessWidget {
+  const _CommenterAvatarStack({required this.commenters});
+
+  final List<SubtaskCommenter> commenters;
+
+  static const double _size = 14;
+
+  @override
+  Widget build(BuildContext context) {
+    final shown = commenters.take(2).toList();
+    return SizedBox(
+      width: _size + (shown.length - 1) * (_size * 0.65),
+      height: _size,
+      child: Stack(
+        children: [
+          for (var i = 0; i < shown.length; i++)
+            Positioned(
+              left: i * (_size * 0.65),
+              child: Container(
+                decoration: BoxDecoration(
+                  shape: BoxShape.circle,
+                  border: Border.all(color: AppColors.surface, width: 1.2),
+                ),
+                child: UserAvatar(
+                  user: AuthUser(
+                    id: shown[i].id,
+                    email: '',
+                    fullName: shown[i].name,
+                    avatarUrl: shown[i].avatarUrl,
+                  ),
+                  size: _size,
+                ),
+              ),
+            ),
+        ],
+      ),
     );
   }
 }

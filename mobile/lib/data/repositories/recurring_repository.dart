@@ -253,7 +253,8 @@ class RecurringRepository {
       final task = taskRes.data ?? const <String, dynamic>{};
       final projectId = (task['projectId'] ?? task['project_id'])?.toString();
       if (projectId == null || projectId.isEmpty) {
-        throw const ApiException(message: 'Could not resolve project for this run.');
+        throw const ApiException(
+            message: 'Could not resolve project for this run.');
       }
 
       final workflowsRes = await _api.dio.get<List<dynamic>>(
@@ -303,6 +304,25 @@ class RecurringRepository {
         }
         rethrow;
       }
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  /// Moves one run's due date forward by [days], updating the task AND its
+  /// linked occurrence record together so the series card, Calendar and
+  /// Planner run list all agree on where the run is afterward.
+  Future<void> snoozeOccurrence({
+    required String taskId,
+    required String organizationId,
+    int days = 1,
+  }) async {
+    try {
+      await _api.dio.post<Map<String, dynamic>>(
+        '/recurring-tasks/tasks/$taskId/snooze',
+        data: {'days': days},
+        options: _api.withOrgHeader(organizationId),
+      );
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }

@@ -72,6 +72,7 @@ class _RecurringEditorSheetState extends ConsumerState<RecurringEditorSheet> {
   String _endType = 'NEVER';
   DateTime? _endDate;
   TimeOfDay? _dueTime;
+
   /// Minutes before due time. null = off.
   int? _notifyMinutesBefore;
 
@@ -99,8 +100,7 @@ class _RecurringEditorSheetState extends ConsumerState<RecurringEditorSheet> {
     if (t != null) {
       _frequency =
           _frequencies.containsKey(t.repeatType) ? t.repeatType : 'WEEKLY';
-      _priority =
-          _priorities.containsKey(t.priority) ? t.priority! : 'MEDIUM';
+      _priority = _priorities.containsKey(t.priority) ? t.priority! : 'MEDIUM';
       _assigneeIds = List<String>.from(t.assigneeIds);
       _weeklyDays.addAll(t.weeklyDays);
       _startDate = DateTime.tryParse(t.startDueDate ?? '') ?? DateTime.now();
@@ -110,8 +110,7 @@ class _RecurringEditorSheetState extends ConsumerState<RecurringEditorSheet> {
       if (rawTime != null && rawTime.isNotEmpty) {
         final parts = rawTime.split(':');
         final hour = int.tryParse(parts[0]);
-        final minute =
-            parts.length > 1 ? int.tryParse(parts[1]) : 0;
+        final minute = parts.length > 1 ? int.tryParse(parts[1]) : 0;
         if (hour != null &&
             hour >= 0 &&
             hour <= 23 &&
@@ -165,10 +164,11 @@ class _RecurringEditorSheetState extends ConsumerState<RecurringEditorSheet> {
 
   Future<void> _loadMembers() async {
     try {
-      final members = await ref.read(projectsRepositoryProvider).fetchProjectMembers(
-            projectId: widget.projectId,
-            organizationId: widget.organizationId,
-          );
+      final members =
+          await ref.read(projectsRepositoryProvider).fetchProjectMembers(
+                projectId: widget.projectId,
+                organizationId: widget.organizationId,
+              );
       if (mounted) setState(() => _members = members);
     } catch (_) {
       // Assignee is optional; ignore load failures.
@@ -315,8 +315,7 @@ class _RecurringEditorSheetState extends ConsumerState<RecurringEditorSheet> {
 
   void _toggleChecklistExpanded(int index) {
     setState(() {
-      _expandedSubtaskIndex =
-          _expandedSubtaskIndex == index ? null : index;
+      _expandedSubtaskIndex = _expandedSubtaskIndex == index ? null : index;
     });
   }
 
@@ -364,6 +363,24 @@ class _RecurringEditorSheetState extends ConsumerState<RecurringEditorSheet> {
         !_endDate!.isAfter(_startDate)) {
       setState(() => _error = 'End date must be after the start date');
       return;
+    }
+    if (_assigneeIds.isEmpty) {
+      setState(
+        () =>
+            _error = 'Assign at least one person to this series before saving.',
+      );
+      return;
+    }
+    for (final item in _checklist) {
+      final hasAssignee = item.assigneeIds.isNotEmpty ||
+          (item.assigneeId != null && item.assigneeId!.isNotEmpty);
+      if (!hasAssignee) {
+        setState(
+          () => _error =
+              'Assign an owner to every checklist item before saving — "${item.title}" has none.',
+        );
+        return;
+      }
     }
     setState(() {
       _loading = true;
@@ -455,7 +472,8 @@ class _RecurringEditorSheetState extends ConsumerState<RecurringEditorSheet> {
     while (runs.length < count && guard < 500) {
       guard++;
       var matches = true;
-      if (_frequency == 'WEEKLY' && _weeklyDays.isNotEmpty) {
+      if (_frequency == 'WEEKLY') {
+        // No days picked yet means nothing will ever run — not "every day".
         matches = _weeklyDays.contains(cursor.weekday % 7);
       }
       if (matches && !cursor.isBefore(_startDate)) {
@@ -639,9 +657,8 @@ class _RecurringEditorSheetState extends ConsumerState<RecurringEditorSheet> {
                             style: TextStyle(
                               fontSize: 12,
                               fontWeight: FontWeight.w700,
-                              color: selected
-                                  ? Colors.white
-                                  : AppColors.textMuted,
+                              color:
+                                  selected ? Colors.white : AppColors.textMuted,
                             ),
                           ),
                         ),
@@ -733,8 +750,7 @@ class _RecurringEditorSheetState extends ConsumerState<RecurringEditorSheet> {
                   ],
                   onChanged: _loading
                       ? null
-                      : (value) =>
-                          setState(() => _notifyMinutesBefore = value),
+                      : (value) => setState(() => _notifyMinutesBefore = value),
                 ),
                 const SizedBox(height: 4),
                 Text(
@@ -839,71 +855,74 @@ class _RecurringEditorSheetState extends ConsumerState<RecurringEditorSheet> {
                   parentAssigneeIds: _assigneeIds,
                 );
                 return List.generate(displayChecklist.length, (displayIndex) {
-                final item = displayChecklist[displayIndex];
-                final index = _checklist.indexWhere((s) => s.id == item.id);
-                if (index < 0) return const SizedBox.shrink();
-                final expanded = _expandedSubtaskIndex == index;
-                return Column(
-                  crossAxisAlignment: CrossAxisAlignment.stretch,
-                  children: [
-                    SubtaskCompactRow(
-                      subtask: item,
-                      members: checklistAssigneePool,
-                      expanded: expanded,
-                      enabled: !_loading,
-                      canComplete: false,
-                      onToggleComplete: (_) {},
-                      onExpand: () {
-                        FocusManager.instance.primaryFocus?.unfocus();
-                        _toggleChecklistExpanded(index);
-                      },
-                      onAssigneesChanged: (ids) =>
-                          _quickUpdateChecklistAssignees(index, ids),
-                    ),
-                    if (expanded)
-                      Padding(
-                        padding: const EdgeInsets.only(bottom: AppSpacing.sm),
-                        child: Material(
-                          color: AppColors.surface,
-                          elevation: 1,
-                          shadowColor: Colors.black.withValues(alpha: 0.06),
-                          borderRadius: BorderRadius.circular(12),
-                          child: Padding(
-                            padding: const EdgeInsets.all(AppSpacing.sm),
-                            child: SubtaskDetailPanel(
-                              subtask: item,
-                              members: checklistAssigneePool,
-                              // Series setup is not a board task — never pass template id as taskId.
-                              taskId: '',
-                              organizationId: widget.organizationId,
-                              saving: false,
-                              canComplete: false,
-                              // Always template mode: time/notify/assignees only; files on daily runs.
-                              templateMode: true,
-                              onRequestCompletion: ({
-                                required String subtaskId,
-                                required String subtaskTitle,
-                                required String? subtaskPriority,
-                              }) async =>
-                                  null,
-                              onCancel: () {
-                                setState(() {
-                                  if (_checklist[index].title.trim().isEmpty) {
-                                    _checklist.removeAt(index);
-                                  }
-                                  _expandedSubtaskIndex = null;
-                                });
-                              },
-                              onSave: (updated) =>
-                                  _saveChecklistItem(index, updated),
-                              onDelete: () => _deleteChecklistItem(index),
+                  final item = displayChecklist[displayIndex];
+                  final index = _checklist.indexWhere((s) => s.id == item.id);
+                  if (index < 0) return const SizedBox.shrink();
+                  final expanded = _expandedSubtaskIndex == index;
+                  return Column(
+                    crossAxisAlignment: CrossAxisAlignment.stretch,
+                    children: [
+                      SubtaskCompactRow(
+                        subtask: item,
+                        members: checklistAssigneePool,
+                        expanded: expanded,
+                        enabled: !_loading,
+                        canComplete: false,
+                        onToggleComplete: (_) {},
+                        onExpand: () {
+                          FocusManager.instance.primaryFocus?.unfocus();
+                          _toggleChecklistExpanded(index);
+                        },
+                        onAssigneesChanged: (ids) =>
+                            _quickUpdateChecklistAssignees(index, ids),
+                      ),
+                      if (expanded)
+                        Padding(
+                          padding: const EdgeInsets.only(bottom: AppSpacing.sm),
+                          child: Material(
+                            color: AppColors.surface,
+                            elevation: 1,
+                            shadowColor: Colors.black.withValues(alpha: 0.06),
+                            borderRadius: BorderRadius.circular(12),
+                            child: Padding(
+                              padding: const EdgeInsets.all(AppSpacing.sm),
+                              child: SubtaskDetailPanel(
+                                subtask: item,
+                                members: checklistAssigneePool,
+                                // Series setup is not a board task — never pass template id as taskId.
+                                taskId: '',
+                                organizationId: widget.organizationId,
+                                saving: false,
+                                canComplete: false,
+                                // Always template mode: time/notify/assignees only; files on daily runs.
+                                templateMode: true,
+                                onRequestCompletion: ({
+                                  required String subtaskId,
+                                  required String subtaskTitle,
+                                  required String? subtaskPriority,
+                                }) async =>
+                                    null,
+                                onCancel: () {
+                                  setState(() {
+                                    if (_checklist[index]
+                                        .title
+                                        .trim()
+                                        .isEmpty) {
+                                      _checklist.removeAt(index);
+                                    }
+                                    _expandedSubtaskIndex = null;
+                                  });
+                                },
+                                onSave: (updated) =>
+                                    _saveChecklistItem(index, updated),
+                                onDelete: () => _deleteChecklistItem(index),
+                              ),
                             ),
                           ),
                         ),
-                      ),
-                  ],
-                );
-              });
+                    ],
+                  );
+                });
               }(),
               const SizedBox(height: AppSpacing.md),
               Text('Ends', style: labelStyle),

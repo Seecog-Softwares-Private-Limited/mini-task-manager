@@ -25,6 +25,12 @@ final recurringTabIndexProvider = StateProvider<int>((ref) => 0);
 /// The calendar consumes and resets it once handled.
 final recurringJumpToDateProvider = StateProvider<DateTime?>((ref) => null);
 
+/// The week currently visible in the Calendar tab's week-strip — kept here
+/// (rather than local state) so the screen-level header can show an accurate
+/// "Month Year" label without reaching into the tab's private state.
+final recurringFocusedWeekProvider =
+    StateProvider<DateTime>((ref) => DateTime.now());
+
 /// Trailing window (in days) used by the Insights analytics tab.
 final recurringAnalyticsRangeProvider = StateProvider<int>((ref) => 30);
 
@@ -177,7 +183,8 @@ final recurringBoardTasksProvider = FutureProvider<List<Task>>((ref) async {
 });
 
 final recurringTemplateHistoryProvider =
-    FutureProvider.family<List<RecurringOccurrence>, String>((ref, templateId) async {
+    FutureProvider.family<List<RecurringOccurrence>, String>(
+        (ref, templateId) async {
   final session = ref.watch(sessionControllerProvider);
   if (session.status != SessionStatus.authenticated) {
     throw StateError('Session not ready');
