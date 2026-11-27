@@ -66,6 +66,8 @@ export class UnifiedBillingService {
     const owned = await this.organizationsRepository.findByOwnerId(userId);
     const now = new Date();
     for (const org of owned) {
+      // Workspaces billed on Corporate360 take their plan from there, never from the owner's own plan here.
+      if (org.c360Status) continue;
       const sub = await this.subscriptionsRepository.findByOrganization(org.id);
       if (sub) {
         sub.planId = plan.id;

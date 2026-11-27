@@ -25,6 +25,10 @@ export class UserEntity extends BaseEntity {
   @Column({ name: 'google_id', type: 'varchar', length: 64, unique: true, nullable: true })
   googleId!: string | null;
 
+  /** The person's Corporate360 account, once they have signed in from there. */
+  @Column({ name: 'c360_sub', type: 'varchar', length: 64, unique: true, nullable: true })
+  c360Sub!: string | null;
+
   @Column({ type: 'varchar', length: 20, unique: true, nullable: true })
   phone!: string | null;
 

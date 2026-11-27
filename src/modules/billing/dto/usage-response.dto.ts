@@ -18,4 +18,6 @@ export class UsageResponseDto {
   isTrial!: boolean;
   trialEndsAt!: Date | null;
   isTrialExpired!: boolean;
+  /** Set when the workspace is billed on Corporate360: where to change the plan. */
+  managedBy?: { name: string; url: string | null };
 }

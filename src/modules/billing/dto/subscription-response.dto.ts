@@ -14,4 +14,6 @@ export class SubscriptionResponseDto {
   razorpaySubscriptionId?: string;
   daysRemaining?: number;
   isTrialExpired?: boolean;
+  /** Set when the workspace is billed on Corporate360: where to change the plan. */
+  managedBy?: { name: string; url: string | null };
 }

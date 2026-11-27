@@ -13,6 +13,8 @@ import { InvoiceResponseDto } from './dto/invoice-response.dto';
 import { UsageResponseDto, UsageBucketDto } from './dto/usage-response.dto';
 import { CreateOrderDto, VerifyPaymentDto, StartTrialDto, CancelSubscriptionDto } from './dto/billing-request.dto';
 import type { Request } from 'express';
+import { UsageService, type Corporate360Plan } from './usage.service';
+import { NotCorporate360Guard } from '../c360/not-corporate360.guard';
 
 function toUsageBucket(current: number, limit: number | null): UsageBucketDto {
   return {
@@ -26,7 +28,27 @@ function toUsageBucket(current: number, limit: number | null): UsageBucketDto {
 @SkipThrottle({ auth: true })
 @UseGuards(JwtAuthGuard)
 export class BillingController {
-  constructor(private readonly billingService: BillingService) {}
+  constructor(
+    private readonly billingService: BillingService,
+    private readonly usageService: UsageService,
+  ) {}
+
+  /** The plan fields the web app reads, for a workspace billed on Corporate360. */
+  private corporate360Fields(c360: Corporate360Plan) {
+    const isTrial = c360.status === 'trialing';
+    const endsAt = isTrial ? c360.trialEndsAt : c360.periodEnd;
+    return {
+      planSlug: c360.plan?.slug ?? (c360.ended ? 'free' : 'starter'),
+      planName: c360.plan?.name ?? 'OpsPick',
+      // Corporate360 status → the statuses the web app knows; "cancelling" keeps working until the period ends.
+      status: c360.ended ? 'EXPIRED' : isTrial ? 'TRIAL' : c360.status === 'past_due' ? 'PAST_DUE' : 'ACTIVE',
+      isTrial: isTrial && !c360.ended,
+      trialEndsAt: c360.trialEndsAt,
+      endsAt,
+      daysRemaining: endsAt ? Math.max(0, Math.ceil((new Date(endsAt).getTime() - Date.now()) / 86_400_000)) : undefined,
+      managedBy: { name: 'Corporate360', url: c360.manageUrl },
+    };
+  }
 
   // ── GET /billing/plans (public — needed for landing/pricing before login) ──
   @Public()
@@ -67,6 +89,25 @@ export class BillingController {
   @Roles('owner', 'admin')
   @Get('subscription')
   async getSubscription(@TenantId() tenantId?: string): Promise<SubscriptionResponseDto | null> {
+    const c360 = await this.usageService.corporate360Plan(tenantId!);
+    if (c360) {
+      const f = this.corporate360Fields(c360);
+      return {
+        id: `c360-${tenantId}`,
+        organizationId: tenantId!,
+        planId: c360.plan?.id ?? '',
+        planSlug: f.planSlug,
+        planName: f.planName,
+        billingCycle: 'monthly',
+        status: f.status,
+        endDate: c360.periodEnd ?? undefined,
+        trialEndsAt: c360.trialEndsAt ?? undefined,
+        seatCount: c360.seats ?? 0,
+        daysRemaining: f.daysRemaining,
+        isTrialExpired: false,
+        managedBy: f.managedBy,
+      } as SubscriptionResponseDto;
+    }
     const sub = await this.billingService.getSubscriptionForOrganization(tenantId!);
     if (!sub) return null;
 
@@ -107,6 +148,27 @@ export class BillingController {
   @Roles('owner', 'admin')
   @Get('usage')
   async getUsage(@TenantId() tenantId?: string): Promise<UsageResponseDto> {
+    const c360 = await this.usageService.corporate360Plan(tenantId!);
+    if (c360) {
+      const usage = await this.billingService.getUsage(tenantId!);
+      const f = this.corporate360Fields(c360);
+      return {
+        users: toUsageBucket(usage.users.current, usage.users.limit),
+        projects: toUsageBucket(usage.projects.current, usage.projects.limit),
+        storageGb: toUsageBucket(usage.storageGb.current, usage.storageGb.limit),
+        automations: toUsageBucket(usage.automations.current, usage.automations.limit),
+        integrations: toUsageBucket(usage.integrations.current, usage.integrations.limit),
+        apiKeys: toUsageBucket(usage.apiKeys.current, usage.apiKeys.limit),
+        planName: f.planName,
+        planSlug: f.planSlug,
+        subscriptionStatus: f.status,
+        billingCycle: 'monthly',
+        isTrial: f.isTrial,
+        trialEndsAt: c360.trialEndsAt,
+        isTrialExpired: false,
+        managedBy: f.managedBy,
+      };
+    }
     const [usage, sub] = await Promise.all([
       this.billingService.getUsage(tenantId!),
       this.billingService.getSubscriptionForOrganization(tenantId!),
@@ -193,7 +255,7 @@ export class BillingController {
   }
 
   // ── POST /billing/trial/start ──
-  @UseGuards(TenantGuard, RolesGuard)
+  @UseGuards(TenantGuard, RolesGuard, NotCorporate360Guard)
   @Roles('owner', 'admin')
   @Post('trial/start')
   async startTrial(
@@ -218,7 +280,7 @@ export class BillingController {
   }
 
   // ── POST /billing/create-order ──
-  @UseGuards(TenantGuard, RolesGuard)
+  @UseGuards(TenantGuard, RolesGuard, NotCorporate360Guard)
   @Roles('owner', 'admin')
   @Post('create-order')
   async createOrder(
@@ -229,7 +291,7 @@ export class BillingController {
   }
 
   // ── POST /billing/verify-payment ──
-  @UseGuards(TenantGuard, RolesGuard)
+  @UseGuards(TenantGuard, RolesGuard, NotCorporate360Guard)
   @Roles('owner', 'admin')
   @Post('verify-payment')
   async verifyPayment(
@@ -262,7 +324,7 @@ export class BillingController {
   }
 
   // ── POST /billing/cancel ──
-  @UseGuards(TenantGuard, RolesGuard)
+  @UseGuards(TenantGuard, RolesGuard, NotCorporate360Guard)
   @Roles('owner', 'admin')
   @Post('cancel')
   async cancelSubscription(
@@ -285,7 +347,7 @@ export class BillingController {
   }
 
   // ── POST /billing/downgrade ──
-  @UseGuards(TenantGuard, RolesGuard)
+  @UseGuards(TenantGuard, RolesGuard, NotCorporate360Guard)
   @Roles('owner', 'admin')
   @Post('downgrade')
   async downgradeToFree(@TenantId() tenantId: string): Promise<SubscriptionResponseDto> {

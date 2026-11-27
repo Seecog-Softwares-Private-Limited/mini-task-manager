@@ -13,7 +13,8 @@ const logger = new Logger('Bootstrap');
 async function bootstrap() {
   // Larger JSON limit so local→VPS upload mirroring can send base64 blobs (~10MB files).
   const app = await NestFactory.create(AppModule, { bodyParser: false });
-  app.use(json({ limit: '15mb' }));
+  // Keep the exact bytes too: signed webhooks (Corporate360's plan changes) are checked against them.
+  app.use(json({ limit: '15mb', verify: (req, _res, buf) => { (req as { rawBody?: Buffer }).rawBody = buf; } }));
   app.use(urlencoded({ extended: true, limit: '15mb' }));
   const config = app.get(ConfigService<Configuration>);
   const nodeEnv = config.get('nodeEnv', { infer: true }) ?? 'development';

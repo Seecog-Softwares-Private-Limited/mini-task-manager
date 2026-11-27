@@ -161,8 +161,22 @@ More detail: see `docs/RUNTIME_AND_FEATURE_READINESS.md` for startup lifecycle a
 ## Development Notes
 
 - Frontend uses `3001` to avoid conflict with backend `3000`.
-- **User passwords:** the `users.password_hash` column stores the password **in plain text** for local/dev simplicity (so you can read it in SQL tools). Login still accepts old **bcrypt** values until those rows are updated. **Do not use plain storage in production.**
+- **User passwords:** stored as bcrypt hashes (`src/modules/users/password-storage.util.ts`). Login still accepts old plain-text rows from before hashing; run `npm run migrate:passwords` once per database to hash them.
 - If you change seed password after users already exist, reseed on a fresh DB (or update `password_hash` manually / run `npm run seed:fix-login`).
+
+## Sign in with Corporate360
+
+Corporate360 is Seecog's account hub: one login, dashboard and GST bill for Seecog's apps. When these are set, its dashboard opens OpsPick at `/sso/c360/start`, the person is signed in without a password, and the company's workspace is billed on Corporate360 (`src/modules/c360`).
+
+```env
+C360_ISSUER=https://corporate360.example.com
+C360_CLIENT_ID=opspick
+C360_CLIENT_SECRET=...   # from Corporate360's scripts/oauth-client.ts, shown once
+C360_EVENTS_SECRET=...   # same; signs plan changes sent to POST /api/v1/c360/events
+```
+
+- The company's owner opens OpsPick first, which creates its workspace. Coworkers then join with their Corporate360 role (billing admins as admins) while paid seats last.
+- For those workspaces, the plan and seats come from Corporate360 (`UsageService.corporate360Plan`), and OpsPick's own checkout, trial, cancel and downgrade are refused (`NotCorporate360Guard`).
 
 ## Email (Invitations)
 

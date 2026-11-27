@@ -4,6 +4,23 @@ import { DataSource } from 'typeorm';
 import { PlansRepository } from './repositories/plans.repository';
 import { SubscriptionsRepository } from './repositories/subscriptions.repository';
 import type { PlanEntity } from './entities/plan.entity';
+import { OrganizationEntity } from '../organizations/entities/organization.entity';
+import { OrganizationMemberEntity } from '../organizations/entities/organization-member.entity';
+import { c360ManageUrl } from '../c360/c360.service';
+
+/** Corporate360 statuses in which the company is paying (or trying) for OpsPick. */
+const C360_IN_USE = ['trialing', 'active', 'cancelling', 'past_due'];
+
+/** The plan of a workspace billed on Corporate360 (modules/c360): its status, plan and paid seats come from there. */
+export interface Corporate360Plan {
+  status: string;
+  ended: boolean;
+  plan: PlanEntity | null;
+  seats: number | null;
+  trialEndsAt: Date | null;
+  periodEnd: Date | null;
+  manageUrl: string | null;
+}
 
 export interface UsageBucket {
   current: number;
@@ -66,13 +83,36 @@ export class UsageService {
     };
   }
 
+  /**
+   * For a workspace billed on Corporate360, its plan from there; null for workspaces billed here. A plan that has
+   * ended falls back to the free plan, as an ended trial or cancelled plan does here.
+   */
+  async corporate360Plan(organizationId: string): Promise<Corporate360Plan | null> {
+    const org = await this.dataSource.getRepository(OrganizationEntity).findOne({ where: { id: organizationId } });
+    if (!org?.c360Status) return null;
+    const ended = !C360_IN_USE.includes(org.c360Status);
+    const plan = await this.plansRepository.findBySlug(ended ? 'free' : org.c360Plan || 'starter');
+    return {
+      status: org.c360Status,
+      ended,
+      plan,
+      seats: ended ? null : org.c360Seats,
+      trialEndsAt: org.c360TrialEndsAt,
+      periodEnd: org.c360PeriodEnd,
+      manageUrl: c360ManageUrl(org.c360CompanyId),
+    };
+  }
+
   async getOrganizationUsage(organizationId: string): Promise<OrganizationUsage> {
-    const subscription = await this.subscriptionsRepository.findByOrganization(organizationId);
-    const plan = subscription?.plan || (subscription?.planId
+    const c360 = await this.corporate360Plan(organizationId);
+    const subscription = c360 ? null : await this.subscriptionsRepository.findByOrganization(organizationId);
+    const plan = c360 ? c360.plan : subscription?.plan || (subscription?.planId
       ? await this.plansRepository.findById(subscription.planId)
       : null);
 
     const limits = this.getPlanLimits(plan);
+    // Paid per seat on Corporate360: the seats paid for are the member limit.
+    if (c360?.seats) limits.maxUsers = c360.seats;
 
     // Check if trial expired → enforce free plan limits
     const isTrialExpired = subscription?.status === 'TRIAL' &&
@@ -93,6 +133,13 @@ export class UsageService {
       );
       usersCount = Number(result?.cnt ?? 0);
     } catch { usersCount = 0; }
+    // Paid seats on Corporate360 must be counted for real. The query above compares the BINARY(16) id with its text
+    // form, so it never matches (and no plan limit here is enforced); counting through the entity converts the id.
+    if (c360) {
+      usersCount = await this.dataSource
+        .getRepository(OrganizationMemberEntity)
+        .count({ where: { organizationId, status: 'ACTIVE' } });
+    }
 
     // Projects count 
     let projectsCount = 0;
@@ -201,6 +248,12 @@ export class UsageService {
       apiKeys: 'API keys',
     };
 
+    const c360 = allowed ? null : await this.corporate360Plan(organizationId);
+    const more = c360
+      ? resource === 'users' && !c360.ended
+        ? 'Add seats on Corporate360 for more.'
+        : 'Change the plan on Corporate360 for more.'
+      : 'Upgrade to Pro for more.';
     return {
       allowed,
       resource,
@@ -208,11 +261,13 @@ export class UsageService {
       limit: bucket.limit,
       message: allowed
         ? ''
-        : `You've reached the limit of ${bucket.limit} ${resourceNames[resource]} on your current plan. Upgrade to Pro for more.`,
+        : `You've reached the limit of ${bucket.limit} ${resourceNames[resource]} on your current plan. ${more}`,
     };
   }
 
   async getFeatureFlags(organizationId: string): Promise<Record<string, unknown>> {
+    const c360 = await this.corporate360Plan(organizationId);
+    if (c360) return c360.ended || !c360.plan ? this.getDefaultFeatureFlags() : this.flagsOf(c360.plan);
     const subscription = await this.subscriptionsRepository.findByOrganization(organizationId);
     if (!subscription?.planId) return this.getDefaultFeatureFlags();
 
@@ -226,7 +281,10 @@ export class UsageService {
 
     const plan = subscription.plan || await this.plansRepository.findById(subscription.planId);
     if (!plan) return this.getDefaultFeatureFlags();
+    return this.flagsOf(plan);
+  }
 
+  private flagsOf(plan: PlanEntity): Record<string, unknown> {
     return {
       apiEnabled: plan.apiEnabled,
       ssoEnabled: plan.ssoEnabled,

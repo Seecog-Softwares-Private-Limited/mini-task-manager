@@ -24,6 +24,73 @@ import {
   Sparkles, Clock, ReceiptText,
 } from "lucide-react";
 
+/** A workspace billed on Corporate360: its plan, seats and invoices are managed there, with Seecog's other apps. */
+function Corporate360Billing({
+  subscription,
+  usage,
+}: {
+  subscription: NonNullable<ReturnType<typeof usePlan>["subscription"]>;
+  usage: ReturnType<typeof usePlan>["usage"];
+}) {
+  const managedBy = subscription.managedBy!;
+  const ended = subscription.status === "EXPIRED";
+  const date = (subscription.status === "TRIAL" ? subscription.trialEndsAt : subscription.endDate) ?? null;
+  const when = date ? new Date(date).toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" }) : null;
+  return (
+    <div className="space-y-6 animate-slide-up" data-billed-by="corporate360">
+      <div>
+        <h1 className="text-2xl font-bold tracking-tight">Billing &amp; Subscription</h1>
+        <p className="mt-1 text-sm text-muted-foreground">This workspace pays for OpsPick on {managedBy.name}.</p>
+      </div>
+      <Card className="max-w-2xl">
+        <CardHeader>
+          <CardTitle className="flex items-center gap-2 text-lg">
+            <CreditCard className="h-5 w-5 text-primary" aria-hidden="true" />
+            {subscription.planName}
+            {subscription.status === "TRIAL" ? " · Free trial" : ""}
+          </CardTitle>
+        </CardHeader>
+        <CardContent className="space-y-4">
+          {ended ? (
+            <p className="flex items-start gap-2 text-sm text-destructive" role="alert">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              The OpsPick plan has ended, so this workspace is on the free plan’s limits. Renew it on {managedBy.name}.
+            </p>
+          ) : subscription.status === "PAST_DUE" ? (
+            <p className="flex items-start gap-2 text-sm text-destructive" role="alert">
+              <AlertTriangle className="mt-0.5 h-4 w-4 shrink-0" aria-hidden="true" />
+              The last payment didn’t go through. Update it on {managedBy.name}.
+            </p>
+          ) : when ? (
+            <p className="flex items-center gap-2 text-sm text-muted-foreground">
+              <Calendar className="h-4 w-4" aria-hidden="true" />
+              {subscription.status === "TRIAL" ? `Trial ends ${when}` : `Renews ${when}`}
+            </p>
+          ) : null}
+          {usage && (
+            <UsageMeter
+              label="Seats"
+              current={usage.users.current}
+              limit={usage.users.limit}
+              subLabel={`${usage.users.current}${usage.users.limit != null ? ` of ${usage.users.limit} paid seats in use` : " people"}`}
+            />
+          )}
+          <p className="text-sm text-muted-foreground">
+            Plans, seats, payments and GST invoices are managed on {managedBy.name}, together with Seecog’s other apps.
+          </p>
+          {managedBy.url && (
+            <Button asChild>
+              <a href={managedBy.url}>
+                Open {managedBy.name} <ArrowRight className="ml-1 h-4 w-4" aria-hidden="true" />
+              </a>
+            </Button>
+          )}
+        </CardContent>
+      </Card>
+    </div>
+  );
+}
+
 export default function BillingPage() {
   const router = useRouter();
   const { canManageBilling, isLoading: roleLoading } = useOrgRole();
@@ -100,6 +167,10 @@ export default function BillingPage() {
         </Card>
       </div>
     );
+  }
+
+  if (subscription?.managedBy) {
+    return <Corporate360Billing subscription={subscription} usage={usage} />;
   }
 
   const cycleStart = subscription?.startDate
