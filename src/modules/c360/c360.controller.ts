@@ -1,6 +1,6 @@
 import { Body, Controller, Get, Headers, HttpCode, NotFoundException, Post, Req, UnauthorizedException, BadRequestException } from '@nestjs/common';
 import { SkipThrottle, Throttle } from '@nestjs/throttler';
-import { IsOptional, IsString, Length, MaxLength } from 'class-validator';
+import { IsIn, IsOptional, IsString, IsUUID, Length, MaxLength } from 'class-validator';
 import type { Request } from 'express';
 import { Public } from '../../common/decorators/public.decorator';
 import { C360Service, c360Config, verifyC360Signature } from './c360.service';
@@ -11,6 +11,12 @@ class C360SignInDto {
   @IsString() @MaxLength(500) redirectUri!: string;
   @IsString() @Length(16, 200) nonce!: string;
   @IsOptional() @IsString() @MaxLength(300) iss?: string;
+}
+
+class C360ChooseDto {
+  @IsString() @Length(20, 4000) choiceToken!: string;
+  @IsIn(['connect', 'new']) choice!: 'connect' | 'new';
+  @IsOptional() @IsUUID() organizationId?: string;
 }
 
 /** Sign in with Corporate360, and Corporate360's signed plan-change messages (c360.service.ts). */
@@ -32,6 +38,15 @@ export class C360Controller {
   @Post('auth/c360')
   signIn(@Body() body: C360SignInDto) {
     return this.c360.signIn(body);
+  }
+
+  /** The owner's answer when POST /auth/c360 asked whether to connect an existing workspace (needsChoice). */
+  @Public()
+  @Throttle({ default: { limit: 30, ttl: 60_000 } })
+  @HttpCode(200)
+  @Post('auth/c360/choose')
+  choose(@Body() body: C360ChooseDto) {
+    return this.c360.choose(body);
   }
 
   /** Corporate360 → OpsPick: a company's plan changed. The signature covers the exact bytes (main.ts keeps them). */

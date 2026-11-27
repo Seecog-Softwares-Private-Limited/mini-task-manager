@@ -36,10 +36,14 @@ export class OrganizationEntity extends BaseEntity {
   @Column({ name: 'suspension_reason', type: 'text', nullable: true })
   suspensionReason!: string | null;
 
-  // Set when the organization was opened from Corporate360, which then bills it (modules/c360). With c360Status
-  // set, the plan comes from these columns and OpsPick's own checkout is refused.
+  // Set when the organization is linked to a Corporate360 company (modules/c360). One created from Corporate360 is
+  // billed there (c360Billing true): with c360Status set, its plan comes from these columns and OpsPick's own checkout
+  // is refused. An existing organization that was connected keeps its own billing here (c360Billing false).
   @Column({ name: 'c360_company_id', type: 'varchar', length: 64, unique: true, nullable: true })
   c360CompanyId!: string | null;
+
+  @Column({ name: 'c360_billing', type: 'boolean', default: true })
+  c360Billing!: boolean;
 
   @Column({ name: 'c360_status', type: 'varchar', length: 20, nullable: true })
   c360Status!: string | null;

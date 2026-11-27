@@ -1,11 +1,18 @@
+import { buttonVariants } from "@/components/ui/button";
+
 /** The waiting spinner, or what went wrong, while signing in with Corporate360. */
-export function SsoMessage({ error, waiting }: { error: string | null; waiting: string }) {
+export function SsoMessage({ error, waiting, backUrl }: { error: string | null; waiting: string; backUrl?: string | null }) {
   if (error) {
     return (
       <div className="flex min-h-screen items-center justify-center p-4">
         <div className="glass-card max-w-md p-8 text-center" role="alert">
           <h1 className="text-xl font-bold text-destructive">Sign-in failed</h1>
           <p className="mt-2 text-sm text-muted-foreground">{error}</p>
+          {backUrl && (
+            <a href={backUrl} className={buttonVariants({ className: "mt-5 w-full" })}>
+              Back to Corporate360
+            </a>
+          )}
           <a href="/login" className="mt-4 inline-block text-primary hover:underline">
             Back to Sign in
           </a>

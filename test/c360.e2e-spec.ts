@@ -1,7 +1,8 @@
 /**
  * Sign in with Corporate360: the company's owner sets the workspace up, coworkers join with their Corporate360 role
  * while paid seats last, the plan and seats follow Corporate360 (not OpsPick's own billing), checkout here is refused,
- * and plan-change messages need a fresh, correct signature.
+ * and plan-change messages need a fresh, correct signature. An owner who already runs a workspace here is asked
+ * whether to connect it (which keeps its OpsPick billing) or create a new one.
  * Needs a MySQL database with OpsPick's migrations run (like the other e2e specs).
  * Run: npx jest test/c360.e2e-spec.ts --runInBand
  */
@@ -13,6 +14,8 @@ import * as request from 'supertest';
 import { createHash, createHmac, generateKeyPairSync, randomUUID } from 'crypto';
 import * as jwt from 'jsonwebtoken';
 import { DataSource } from 'typeorm';
+import { ConfigService } from '@nestjs/config';
+import { JwtService } from '@nestjs/jwt';
 import { AppModule } from '../src/app.module';
 import { GlobalExceptionFilter } from '../src/common/filters/http-exception.filter';
 import { C360Service, c360CallbackUrl, verifyC360Signature } from '../src/modules/c360/c360.service';
@@ -68,14 +71,14 @@ describe('Sign in with Corporate360', () => {
   let n = 0;
 
   /** One trip through the web app's callback: Corporate360 vouches for `who`, the web app hands the code to the API. */
-  function openFromHub(who: Who, opts: { seats?: number; status?: string; nonce?: string; redirectUri?: string } = {}) {
+  function openFromHub(who: Who, opts: { seats?: number; status?: string; nonce?: string; redirectUri?: string; company?: { id: string; name: string } } = {}) {
     const verifier = 'v'.repeat(43) + n;
     const code = `code-${++n}-xxxxxxxx`;
     grants.set(code, {
       challenge: createHash('sha256').update(verifier).digest('base64url'),
       claims: {
         sub: who.sub, email: who.email, email_verified: true, name: who.name, nonce: 'nonce-nonce-nonce-1',
-        company: { id: COMPANY, name: 'Acme Traders', role: who.role },
+        company: { ...(opts.company ?? { id: COMPANY, name: 'Acme Traders' }), role: who.role },
         subscription: { status: opts.status ?? 'trialing', plan: 'starter', seats: opts.seats ?? 3, trial_ends_at: TRIAL_END, period_end: null },
       },
     });
@@ -86,8 +89,8 @@ describe('Sign in with Corporate360', () => {
 
   const sign = (body: string, t = Math.floor(Date.now() / 1000), secret = EVENTS_SECRET) =>
     `t=${t},v1=${createHmac('sha256', secret).update(`${t}.${body}`).digest('hex')}`;
-  const sendEvent = (status: string, header?: string) => {
-    const body = JSON.stringify({ id: randomUUID(), type: 'subscription.updated', company: { id: COMPANY, name: 'Acme Traders' }, subscription: { status, plan: 'starter', seats: 3, period_end: '2027-01-01T00:00:00.000Z' } });
+  const sendEvent = (status: string, header?: string, company = COMPANY) => {
+    const body = JSON.stringify({ id: randomUUID(), type: 'subscription.updated', company: { id: company, name: 'Acme Traders' }, subscription: { status, plan: 'starter', seats: 3, period_end: '2027-01-01T00:00:00.000Z' } });
     return request(app.getHttpServer()).post('/api/v1/c360/events').set('content-type', 'application/json').set('c360-signature', header ?? sign(body)).send(body);
   };
 
@@ -212,5 +215,160 @@ describe('Sign in with Corporate360', () => {
     const body = JSON.stringify({ type: 'subscription.updated', company: { id: 'cmp_unknown' }, subscription: { status: 'active' } });
     const res = await request(app.getHttpServer()).post('/api/v1/c360/events').set('content-type', 'application/json').set('c360-signature', sign(body)).send(body);
     expect(res.body).toEqual({ ok: true, result: 'no_organization' });
+  });
+
+  describe('an owner who already runs a workspace here', () => {
+    const choose = (body: Record<string, unknown>) => request(app.getHttpServer()).post('/api/v1/auth/c360/choose').send(body);
+    const as = (token: string, org: string, req: request.Test) => req.set('Authorization', `Bearer ${token}`).set('X-Organization-Id', org);
+    const companyOf = (key: string) => ({ id: `cmp_${key}_${RUN}`, name: `${key} Pvt Ltd` });
+
+    /** An OpsPick account made here (not from Corporate360), as `person(key)` signs in on Corporate360. */
+    async function localUser(key: string) {
+      const repo = db.getRepository(UserEntity);
+      const id = randomUUID();
+      await repo.save(repo.create({ id, email: person(key, 'owner').email, fullName: key, passwordHash: null, isEmailVerified: true } as Partial<UserEntity>));
+      return id;
+    }
+    async function workspace(name: string, ownerId: string, members: Array<[string, string, string?]> = []) {
+      const id = randomUUID();
+      await db.getRepository(OrganizationEntity).save(
+        db.getRepository(OrganizationEntity).create({ id, name, slug: `ws-${randomUUID().replace(/-/g, '')}`, ownerId, isArchived: false }),
+      );
+      const memberRepo = db.getRepository(OrganizationMemberEntity);
+      for (const [userId, role, status] of [[ownerId, 'owner'], ...members] as Array<[string, string, string?]>) {
+        await memberRepo.save(memberRepo.create({ id: randomUUID(), organizationId: id, userId, role, status: status ?? 'ACTIVE' }));
+      }
+      return id;
+    }
+
+    it('is asked first, connects it, and the workspace keeps its OpsPick plan and billing', async () => {
+      const ownerId = await localUser('kavya');
+      const ws = await workspace('Kavya Exports', ownerId);
+      const company = companyOf('kavya');
+      const kavya = person('kavya', 'owner');
+
+      const asked = await openFromHub(kavya, { company, seats: 2 });
+      expect(asked.status).toBe(200);
+      expect(asked.body).toMatchObject({ needsChoice: true, company, candidates: [{ id: ws, name: 'Kavya Exports' }] });
+      expect(asked.body.accessToken).toBeUndefined();
+      expect(await db.getRepository(OrganizationEntity).count({ where: { c360CompanyId: company.id } })).toBe(0);
+
+      // Signed in to it as it was, to compare.
+      const localToken = app.get(JwtService).sign({ sub: ownerId, email: kavya.email, roles: [] });
+      const before = await as(localToken, ws, request(app.getHttpServer()).get('/api/v1/billing/usage'));
+      expect(before.status).toBe(200);
+      expect(before.body.managedBy).toBeUndefined();
+
+      const res = await choose({ choiceToken: asked.body.choiceToken, choice: 'connect', organizationId: ws });
+      expect(res.status).toBe(200);
+      expect(res.body).toMatchObject({ organizationId: ws, user: { id: ownerId } });
+      const org = await db.getRepository(OrganizationEntity).findOneOrFail({ where: { id: ws } });
+      expect(org).toMatchObject({ c360CompanyId: company.id, c360Billing: false, c360Status: 'trialing', name: 'Kavya Exports' });
+      expect((await db.getRepository(UserEntity).findOneOrFail({ where: { id: ownerId } })).c360Sub).toBe(kavya.sub);
+
+      const token = res.body.accessToken;
+      const after = await as(token, ws, request(app.getHttpServer()).get('/api/v1/billing/usage'));
+      expect(after.body).toEqual(before.body);
+      const checkout = await as(token, ws, request(app.getHttpServer()).post('/api/v1/billing/create-order')).send({});
+      expect(checkout.body.error).not.toBe('billed_by_corporate360');
+
+      // Plan messages are kept for reference but don't change its limits or billing.
+      expect((await sendEvent('expired', undefined, company.id)).body.result).toBe('applied');
+      expect((await as(token, ws, request(app.getHttpServer()).get('/api/v1/billing/usage'))).body).toEqual(before.body);
+      expect((await db.getRepository(OrganizationEntity).findOneOrFail({ where: { id: ws } })).c360Status).toBe('expired');
+
+      // Next time they come straight in, and the same choice can't be used again.
+      const again = await openFromHub(kavya, { company });
+      expect(again.body).toMatchObject({ organizationId: ws });
+      expect(again.body.needsChoice).toBeUndefined();
+      expect((await choose({ choiceToken: asked.body.choiceToken, choice: 'connect', organizationId: ws })).status).toBe(409);
+    });
+
+    it('an admin (not the owner) can connect it, keeps their role, and OpsPick checkout still works there', async () => {
+      const ownerId = await localUser('founder');
+      const adminId = await localUser('rohan');
+      const ws = await workspace('Founder Works', ownerId, [[adminId, 'admin']]);
+      const company = companyOf('rohan');
+
+      const asked = await openFromHub(person('rohan', 'owner'), { company });
+      expect(asked.body).toMatchObject({ needsChoice: true, candidates: [{ id: ws }] });
+      const res = await choose({ choiceToken: asked.body.choiceToken, choice: 'connect', organizationId: ws });
+      expect(res.status).toBe(200);
+      const roles = await db.getRepository(OrganizationMemberEntity).find({ where: { organizationId: ws } });
+      expect(roles.find((m) => m.userId === adminId)?.role).toBe('admin');
+
+      const checkout = await as(res.body.accessToken, ws, request(app.getHttpServer()).post('/api/v1/billing/create-order')).send({});
+      expect(checkout.status).not.toBe(409);
+      expect(checkout.body.error).not.toBe('billed_by_corporate360');
+      // Opening again doesn't make them an owner of a workspace that was set up here.
+      await openFromHub(person('rohan', 'owner'), { company });
+      expect((await db.getRepository(OrganizationMemberEntity).findOneOrFail({ where: { organizationId: ws, userId: adminId } })).role).toBe('admin');
+    });
+
+    it('"create a new workspace instead" makes one billed on Corporate360 and leaves theirs alone', async () => {
+      const ownerId = await localUser('isha');
+      const ws = await workspace('Isha Studio', ownerId);
+      const company = companyOf('isha');
+
+      const asked = await openFromHub(person('isha', 'owner'), { company, seats: 4 });
+      const res = await choose({ choiceToken: asked.body.choiceToken, choice: 'new' });
+      expect(res.status).toBe(200);
+      expect(res.body.organizationId).not.toBe(ws);
+      const made = await db.getRepository(OrganizationEntity).findOneOrFail({ where: { id: res.body.organizationId } });
+      expect(made).toMatchObject({ name: company.name, c360CompanyId: company.id, c360Billing: true, c360Seats: 4, ownerId });
+      expect((await db.getRepository(OrganizationEntity).findOneOrFail({ where: { id: ws } })).c360CompanyId).toBeNull();
+
+      const usage = await as(res.body.accessToken, made.id, request(app.getHttpServer()).get('/api/v1/billing/usage'));
+      expect(usage.body).toMatchObject({ managedBy: { name: 'Corporate360' }, users: { limit: 4 } });
+      const checkout = await as(res.body.accessToken, made.id, request(app.getHttpServer()).post('/api/v1/billing/create-order')).send({});
+      expect(checkout.body.error).toBe('billed_by_corporate360');
+    });
+
+    it('refuses a changed, expired or foreign choice token, and a workspace that was not offered', async () => {
+      const ownerId = await localUser('dev');
+      const ws = await workspace('Dev Labs', ownerId);
+      const otherOwner = await localUser('someone');
+      const notOffered = await workspace('Someone Else Ltd', otherOwner);
+      const company = companyOf('dev');
+
+      const asked = await openFromHub(person('dev', 'owner'), { company });
+      const token: string = asked.body.choiceToken;
+      const [h, p, sig] = token.split('.');
+      const claims = JSON.parse(Buffer.from(p, 'base64url').toString('utf8'));
+      const altered = `${h}.${Buffer.from(JSON.stringify({ ...claims, ids: [...claims.ids, notOffered] })).toString('base64url')}.${sig}`;
+      const secret = app.get(ConfigService).get<string>('jwt.secret')!;
+      const { iat: _iat, exp: _exp, ...rest } = claims;
+      const expired = jwt.sign({ ...rest, exp: Math.floor(Date.now() / 1000) - 5 }, `${secret}:c360-choice`);
+      // Signed with OpsPick's sign-in secret, as an access token is: not a choice token.
+      const accessToken = jwt.sign({ ...rest }, secret, { expiresIn: '10m' });
+
+      for (const t of [altered, expired, accessToken]) {
+        const res = await choose({ choiceToken: t, choice: 'connect', organizationId: ws });
+        expect(res.status).toBe(401);
+        expect(res.body.message).toMatch(/expired/);
+      }
+      expect((await choose({ choiceToken: token, choice: 'connect', organizationId: notOffered })).status).toBe(409);
+      expect((await choose({ choiceToken: token, choice: 'connect', organizationId: randomUUID() })).status).toBe(409);
+      expect((await choose({ choiceToken: token, choice: 'connect' })).status).toBe(409);
+      expect((await choose({ choiceToken: token, choice: 'maybe', organizationId: ws })).status).toBe(400);
+
+      // No longer an admin by the time they answer: refused, and nothing is linked.
+      await db.getRepository(OrganizationMemberEntity).update({ organizationId: ws, userId: ownerId }, { status: 'INACTIVE' });
+      expect((await choose({ choiceToken: token, choice: 'connect', organizationId: ws })).status).toBe(409);
+      expect((await db.getRepository(OrganizationEntity).findOneOrFail({ where: { id: ws } })).c360CompanyId).toBeNull();
+    });
+
+    it('a plain member of a workspace is not offered it', async () => {
+      const ownerId = await localUser('boss');
+      const memberId = await localUser('neha');
+      const ws = await workspace('Boss Traders', ownerId, [[memberId, 'member']]);
+      const company = companyOf('neha');
+
+      const res = await openFromHub(person('neha', 'owner'), { company });
+      expect(res.status).toBe(200);
+      expect(res.body.needsChoice).toBeUndefined();
+      expect(res.body.organizationId).not.toBe(ws);
+      expect((await db.getRepository(OrganizationEntity).findOneOrFail({ where: { id: res.body.organizationId } })).c360Billing).toBe(true);
+    });
   });
 });

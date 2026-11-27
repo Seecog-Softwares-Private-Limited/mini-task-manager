@@ -1,4 +1,5 @@
 import { Injectable, Logger } from '@nestjs/common';
+import { billedByCorporate360 } from '../c360/c360.service';
 import type { UserPlanSlug } from '../../config/plans.config';
 import { OrganizationsRepository } from '../organizations/repositories/organizations.repository';
 import { PlansRepository } from './repositories/plans.repository';
@@ -67,7 +68,7 @@ export class UnifiedBillingService {
     const now = new Date();
     for (const org of owned) {
       // Workspaces billed on Corporate360 take their plan from there, never from the owner's own plan here.
-      if (org.c360Status) continue;
+      if (billedByCorporate360(org)) continue;
       const sub = await this.subscriptionsRepository.findByOrganization(org.id);
       if (sub) {
         sub.planId = plan.id;

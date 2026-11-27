@@ -6,7 +6,7 @@ import { SubscriptionsRepository } from './repositories/subscriptions.repository
 import type { PlanEntity } from './entities/plan.entity';
 import { OrganizationEntity } from '../organizations/entities/organization.entity';
 import { OrganizationMemberEntity } from '../organizations/entities/organization-member.entity';
-import { c360ManageUrl } from '../c360/c360.service';
+import { billedByCorporate360, c360ManageUrl } from '../c360/c360.service';
 
 /** Corporate360 statuses in which the company is paying (or trying) for OpsPick. */
 const C360_IN_USE = ['trialing', 'active', 'cancelling', 'past_due'];
@@ -89,11 +89,11 @@ export class UsageService {
    */
   async corporate360Plan(organizationId: string): Promise<Corporate360Plan | null> {
     const org = await this.dataSource.getRepository(OrganizationEntity).findOne({ where: { id: organizationId } });
-    if (!org?.c360Status) return null;
-    const ended = !C360_IN_USE.includes(org.c360Status);
+    if (!org || !billedByCorporate360(org)) return null;
+    const ended = !C360_IN_USE.includes(org.c360Status!);
     const plan = await this.plansRepository.findBySlug(ended ? 'free' : org.c360Plan || 'starter');
     return {
-      status: org.c360Status,
+      status: org.c360Status!,
       ended,
       plan,
       seats: ended ? null : org.c360Seats,
