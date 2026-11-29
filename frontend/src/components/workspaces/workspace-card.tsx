@@ -372,7 +372,7 @@ export function WorkspaceCard({
                   label={`${orgHealth}: ${overdueCount} overdue${totalTasks > 0 ? `, ${totalTasks} tasks` : ""}`}
                 />
                 <h3
-                  className="min-w-0 flex-1 text-base font-semibold leading-snug tracking-[-0.01em] text-slate-900 [overflow-wrap:anywhere] dark:text-foreground"
+                  className="min-w-0 flex-1 truncate text-base font-semibold leading-snug tracking-[-0.01em] text-slate-900 dark:text-foreground"
                   title={org.name}
                 >
                   {org.name}

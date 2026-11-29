@@ -423,7 +423,7 @@ export function ProjectCard({
             <div className="min-w-0 flex-1">
               <div className="flex flex-wrap items-start gap-x-2 gap-y-0.5">
                 <h3
-                  className="min-w-0 flex-1 text-[15px] font-semibold leading-snug tracking-[-0.01em] text-slate-900 [overflow-wrap:anywhere] dark:text-foreground"
+                  className="min-w-0 flex-1 truncate text-[15px] font-semibold leading-snug tracking-[-0.01em] text-slate-900 dark:text-foreground"
                   title={p.name}
                 >
                   {p.name}
