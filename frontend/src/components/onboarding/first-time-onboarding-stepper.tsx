@@ -40,7 +40,7 @@ import {
 import type { IndustryKey } from "@/types/api";
 
 const STEP_1_SCHEMA = z.object({
-  name: z.string().min(1, "Name is required").max(150),
+  name: z.string().min(1, "Name is required").max(150, "Name is too long"),
 });
 
 type Step1Form = z.infer<typeof STEP_1_SCHEMA>;

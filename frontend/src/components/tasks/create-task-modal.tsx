@@ -123,13 +123,13 @@ function getStatusChipStyles(status: WorkflowStatus) {
 }
 
 const schema = z.object({
-  title: z.string().min(1, "Title is required").max(500),
-  description: z.string().max(5000).optional(),
+  title: z.string().min(1, "Title is required").max(500, "Title is too long"),
+  description: z.string().max(5000, "Description is too long").optional(),
   priority: z.string().default("MEDIUM"),
   requireLocation: z.boolean().default(false),
   statusId: z.string().optional(),
-  assigneeIds: z.array(z.string().uuid()).default([]),
-  storyPoints: z.coerce.number().min(0).max(100).optional(),
+  assigneeIds: z.array(z.string().uuid("Invalid assignee")).default([]),
+  storyPoints: z.coerce.number().min(0, "Must be 0 or more").max(100, "Must be 100 or less").optional(),
   dueDate: z
     .string()
     .optional()
@@ -145,8 +145,8 @@ const schema = z.object({
   labels: z
     .array(
       z.object({
-        name: z.string().trim().min(1, "Label name is required").max(24),
-        color: z.string().trim().min(4).max(16),
+        name: z.string().trim().min(1, "Label name is required").max(24, "Label name is too long"),
+        color: z.string().trim().min(4, "Invalid color").max(16, "Invalid color"),
       })
     )
     .default([]),
@@ -154,11 +154,11 @@ const schema = z.object({
     .array(
       z.object({
         id: z.string().optional(),
-        title: z.string().trim().min(1, "Subtask title is required").max(200),
-        description: z.string().max(10000).optional(),
+        title: z.string().trim().min(1, "Subtask title is required").max(200, "Subtask title is too long"),
+        description: z.string().max(10000, "Description is too long").optional(),
         completed: z.boolean().default(false),
-        assigneeId: z.string().uuid().optional(),
-        assigneeIds: z.array(z.string().uuid()).optional(),
+        assigneeId: z.string().uuid("Invalid assignee").optional(),
+        assigneeIds: z.array(z.string().uuid("Invalid assignee")).optional(),
         status: z.enum(["TODO", "IN_PROGRESS", "DONE"]).default("TODO"),
         priority: z.enum(["LOW", "MEDIUM", "HIGH", "CRITICAL"]).optional(),
         dueDate: z
@@ -167,9 +167,14 @@ const schema = z.object({
           .refine((value) => !value || !Number.isNaN(Date.parse(value)), {
             message: "Subtask due date must be valid",
           }),
-        dueOffsetDays: z.coerce.number().min(0).max(365).optional(),
+        dueOffsetDays: z.coerce.number().min(0, "Must be 0 or more").max(365, "Must be 365 or less").optional(),
         dueTime: z.string().optional(),
-        notifyMinutesBefore: z.coerce.number().min(0).max(24 * 60).optional().nullable(),
+        notifyMinutesBefore: z.coerce
+          .number()
+          .min(0, "Must be 0 or more")
+          .max(24 * 60, "Must be 24 hours or less")
+          .optional()
+          .nullable(),
         requireLocation: z.boolean().optional().default(false),
       })
     )
@@ -178,6 +183,8 @@ const schema = z.object({
 });
 
 export type CreateTaskFormData = z.infer<typeof schema>;
+/** Raw field shape before zod fills in `.default()`s — what useForm/register actually see. */
+type CreateTaskFormInput = z.input<typeof schema>;
 
 interface CreateTaskModalProps {
   open: boolean;
@@ -236,7 +243,7 @@ export function CreateTaskModal({
     setValue,
     control,
     formState: { errors },
-  } = useForm<CreateTaskFormData>({
+  } = useForm<CreateTaskFormInput, unknown, CreateTaskFormData>({
     resolver: zodResolver(schema),
     defaultValues: {
       title: "",
@@ -699,7 +706,7 @@ export function CreateTaskModal({
                   <PlannerChecklist
                     projectId={projectId}
                     fields={fields as Array<{ id: string } & SubtaskItem>}
-                    values={watchedSubtasks}
+                    values={watchedSubtasks as SubtaskItem[] | undefined}
                     register={register}
                     setValue={setValue}
                     append={append}
@@ -1049,7 +1056,7 @@ export function CreateTaskModal({
               <SubtasksEditor
                 projectId={projectId}
                 fields={fields as Array<{ id: string } & SubtaskItem>}
-                values={watchedSubtasks}
+                values={watchedSubtasks as SubtaskItem[] | undefined}
                 register={register}
                 setValue={setValue}
                 prepend={prepend}

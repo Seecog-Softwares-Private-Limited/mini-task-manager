@@ -46,7 +46,7 @@ import { getSubtaskAssigneeIds, withSubtaskAssignees } from "@/lib/subtask-assig
 export interface SubtaskItem {
   id?: string;
   title: string;
-  completed: boolean;
+  completed?: boolean;
   description?: string;
   assigneeId?: string;
   assigneeIds?: string[];
@@ -337,7 +337,7 @@ export function SubtasksEditor({
     const current = values?.[index];
     if (!current) return;
     const completed = resolveSubtaskStatus(current) === "DONE";
-    const next = subtaskWithCompleted(current, !completed);
+    const next = subtaskWithCompleted({ ...current, completed: current.completed ?? false }, !completed);
     setValue(`subtasks.${index}.status`, next.status, { shouldDirty: true, shouldTouch: true });
     setValue(`subtasks.${index}.completed`, next.completed, {
       shouldDirty: true,

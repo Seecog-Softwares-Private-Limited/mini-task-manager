@@ -52,7 +52,7 @@ import { DEFAULT_WORKSPACE_AVATAR, resolveWorkspaceLogoUrl } from "@/lib/workspa
 import { PendingWorkspaceInvitations } from "@/components/members/pending-workspace-invitations";
 
 const schema = z.object({
-  name: z.string().min(1).max(150),
+  name: z.string().min(1, "Name is required").max(150, "Name is too long"),
 });
 
 type FormData = z.infer<typeof schema>;
