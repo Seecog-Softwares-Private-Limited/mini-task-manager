@@ -827,8 +827,8 @@ export function TaskCard({
             )
           : cn(
               "transition-[box-shadow,transform,border-color,opacity] duration-200 ease-out",
-              "hover:-translate-y-px",
-              !isCompleted && "hover:border-slate-300/70 hover:shadow-[0_2px_12px_-4px_rgba(15,23,42,0.1)]"
+              "hover:-translate-y-0.5",
+              !isCompleted && "hover:border-slate-300/70 hover:shadow-[0_6px_20px_-6px_rgba(15,23,42,0.14)]"
             ),
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/25 focus-visible:ring-offset-2",
         isOverlay && "scale-[1.02] shadow-lg ring-2 ring-violet-400/30",

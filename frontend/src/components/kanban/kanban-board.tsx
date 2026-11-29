@@ -119,15 +119,52 @@ function getStatusColor(index: number) {
   return STATUS_COLORS[index % STATUS_COLORS.length];
 }
 
+const DEFAULT_HEADER_TINT = "border-slate-200/50 bg-white/95 dark:border-border/40 dark:bg-card/95";
+
 function getColumnColor(status: WorkflowStatus, index: number) {
   if (status.id === "__recurring_overdue__") {
-    return { dot: "bg-orange-500", ring: "ring-orange-500/25" };
+    return {
+      dot: "bg-orange-500",
+      ring: "ring-orange-500/25",
+      headerTint: DEFAULT_HEADER_TINT,
+      emptyIcon: AlertTriangle as LucideIcon,
+      emptyIconClass: "text-orange-400/60 dark:text-orange-400/45",
+    };
   }
   const cat = getWorkflowStatusCategory(status);
-  if (cat === "todo") return { dot: "bg-rose-500", ring: "ring-rose-500/20" };
-  if (cat === "in_progress") return { dot: "bg-amber-500", ring: "ring-amber-500/20" };
-  if (cat === "done") return { dot: "bg-emerald-500", ring: "ring-emerald-500/20" };
-  return getStatusColor(index);
+  if (cat === "todo") {
+    return {
+      dot: "bg-rose-500",
+      ring: "ring-rose-500/20",
+      headerTint: "border-rose-200/60 bg-rose-50/50 dark:border-rose-500/20 dark:bg-rose-500/[0.07]",
+      emptyIcon: Circle as LucideIcon,
+      emptyIconClass: "text-rose-400/50 dark:text-rose-400/35",
+    };
+  }
+  if (cat === "in_progress") {
+    return {
+      dot: "bg-amber-500",
+      ring: "ring-amber-500/20",
+      headerTint: "border-amber-200/60 bg-amber-50/50 dark:border-amber-500/20 dark:bg-amber-500/[0.07]",
+      emptyIcon: Clock3 as LucideIcon,
+      emptyIconClass: "text-amber-400/50 dark:text-amber-400/35",
+    };
+  }
+  if (cat === "done") {
+    return {
+      dot: "bg-emerald-500",
+      ring: "ring-emerald-500/20",
+      headerTint: "border-emerald-200/60 bg-emerald-50/50 dark:border-emerald-500/20 dark:bg-emerald-500/[0.07]",
+      emptyIcon: CheckCircle2 as LucideIcon,
+      emptyIconClass: "text-emerald-400/50 dark:text-emerald-400/35",
+    };
+  }
+  return {
+    ...getStatusColor(index),
+    headerTint: DEFAULT_HEADER_TINT,
+    emptyIcon: Zap as LucideIcon,
+    emptyIconClass: "text-muted-foreground/20",
+  };
 }
 
 function getRecurringColumnChrome(status: WorkflowStatus): {
@@ -627,9 +664,7 @@ function DroppableColumn({
       <div
         className={cn(
           "sticky top-0 z-10 shrink-0 border-b px-3 py-2 backdrop-blur-sm",
-          isRecurringBoard
-            ? recurringChrome?.header
-            : "border-slate-200/50 bg-white/95 dark:border-border/40 dark:bg-card/95"
+          isRecurringBoard ? recurringChrome?.header : colorSet.headerTint
         )}
       >
         <div className="flex items-center gap-1.5">
@@ -732,7 +767,7 @@ function DroppableColumn({
                   <ColumnIcon className={cn("mx-auto mb-2 h-6 w-6 opacity-25", recurringChrome?.iconClass)} />
                 ) : null
               ) : (
-                <Zap className="mx-auto mb-1 h-5 w-5 text-muted-foreground/20" />
+                <colorSet.emptyIcon className={cn("mx-auto mb-1 h-5 w-5", colorSet.emptyIconClass)} />
               )}
               <p className="text-xs font-medium text-muted-foreground/60">
                 {isRecurringBoard

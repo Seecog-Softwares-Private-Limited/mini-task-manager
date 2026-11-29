@@ -16,15 +16,23 @@ function getGreeting(hour: number) {
   return "Good evening";
 }
 
-function MetricChip({ children, warn }: { children: React.ReactNode; warn?: boolean }) {
+function MetricChip({
+  children,
+  tone = "neutral",
+}: {
+  children: React.ReactNode;
+  tone?: "neutral" | "amber" | "danger";
+}) {
   return (
     <span
       className={cn(
         APP_CHIP_BASE,
         "px-1.5 text-[10px] tabular-nums",
-        warn
-          ? "border-amber-200/60 bg-amber-50/50 text-amber-800/70 dark:border-amber-800/30 dark:bg-amber-950/20 dark:text-amber-300/70"
-          : "border-border/50 bg-muted/30 text-muted-foreground"
+        tone === "danger"
+          ? "border-rose-300/60 bg-rose-50/70 font-bold text-rose-700 dark:border-rose-500/30 dark:bg-rose-500/10 dark:text-rose-300"
+          : tone === "amber"
+            ? "border-amber-200/60 bg-amber-50/50 text-amber-800/70 dark:border-amber-800/30 dark:bg-amber-950/20 dark:text-amber-300/70"
+            : "border-border/50 bg-muted/30 text-muted-foreground"
       )}
     >
       {children}
@@ -98,7 +106,9 @@ export function HeaderContextGreeting() {
           <p className="truncate text-xs text-muted-foreground/90">{workspaceLine}</p>
           {metrics && (
             <div className="flex flex-wrap items-center gap-1">
-              <MetricChip warn={metrics.overdue >= 8}>
+              <MetricChip
+                tone={metrics.overdue >= 8 ? "danger" : metrics.overdue > 0 ? "amber" : "neutral"}
+              >
                 {metrics.overdue} overdue
               </MetricChip>
               <MetricChip>{metrics.dueToday} due today</MetricChip>
