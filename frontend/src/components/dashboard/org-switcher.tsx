@@ -78,7 +78,7 @@ export function OrgSwitcher({
         <Button
           variant="ghost"
           className={cn(
-            "font-medium text-foreground hover:bg-muted/30",
+            "font-medium text-foreground hover:bg-muted/30 hover:text-foreground",
             isNavbar
               ? compact
                 ? "h-8 w-full justify-between gap-1.5 px-2 text-[13px] rounded-lg"
