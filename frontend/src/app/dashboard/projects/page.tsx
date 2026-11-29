@@ -528,6 +528,34 @@ function getProjectColumns(
   ];
 }
 
+function StatChip({
+  icon: Icon,
+  label,
+  tone = "neutral",
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  tone?: "neutral" | "violet" | "amber" | "danger";
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium",
+        tone === "violet"
+          ? "border-violet-200/60 bg-violet-50/60 text-violet-700 dark:border-violet-500/25 dark:bg-violet-500/10 dark:text-violet-300"
+          : tone === "danger"
+            ? "border-red-200/60 bg-red-50/60 text-red-700/90 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300/90"
+            : tone === "amber"
+              ? "border-amber-200/60 bg-amber-50/60 text-amber-700/90 dark:border-amber-500/25 dark:bg-amber-500/10 dark:text-amber-300/90"
+              : "border-slate-200/70 bg-slate-50/70 text-slate-600 dark:border-border/60 dark:bg-muted/25 dark:text-muted-foreground"
+      )}
+    >
+      <Icon className="h-3.5 w-3.5 shrink-0 opacity-70" />
+      <span className="tabular-nums">{label}</span>
+    </span>
+  );
+}
+
 type ViewMode = "grid" | "list";
 const SORT_OPTIONS: { value: string; label: string }[] = [
   { value: "name_asc", label: "Name (A–Z)" },
@@ -1221,11 +1249,16 @@ export default function ProjectsPage() {
         header={
           <div className="space-y-3">
             <div className="flex flex-wrap items-start justify-between gap-3">
-              <div className="min-w-0">
-                <h1 className="text-2xl font-bold tracking-tight">Projects</h1>
-                <p className="mt-0.5 text-sm text-muted-foreground">
-                  Manage and organize your team&apos;s work
-                </p>
+              <div className="flex min-w-0 items-center gap-3">
+                <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/15 to-indigo-500/10 text-violet-600 ring-1 ring-violet-500/15 dark:text-violet-300 dark:ring-violet-500/20 sm:flex">
+                  <FolderKanban className="h-5 w-5" />
+                </span>
+                <div className="min-w-0">
+                  <h1 className="text-[26px] font-bold leading-tight tracking-[-0.02em]">Projects</h1>
+                  <p className="mt-0.5 text-sm text-muted-foreground">
+                    Manage and organize your team&apos;s work
+                  </p>
+                </div>
               </div>
               <Button
                 onClick={handleNewProjectClick}
@@ -1246,7 +1279,7 @@ export default function ProjectsPage() {
               </Button>
             </div>
 
-            <div className="flex flex-wrap items-center gap-2 rounded-xl border border-border/60 bg-muted/15 px-3 py-2 transition-colors duration-150">
+            <div className="flex flex-wrap items-center gap-2">
               <Select
                 value={orgId ?? ""}
                 onValueChange={handleWorkspaceSwitch}
@@ -1254,7 +1287,7 @@ export default function ProjectsPage() {
               >
                 <SelectTrigger
                   id="projects-workspace-switcher"
-                  className="h-9 w-[min(100%,220px)] border-border/60 bg-card text-sm"
+                  className="h-9 w-[min(100%,220px)] border-border/60 bg-card text-sm shadow-sm"
                   aria-label="Switch workspace for projects"
                 >
                   <SelectValue placeholder="Select workspace" />
@@ -1271,15 +1304,19 @@ export default function ProjectsPage() {
                 </SelectContent>
               </Select>
 
-              <div className="hidden h-6 w-px bg-border/60 sm:block" aria-hidden />
-
+              <div className="inline-flex shrink-0 flex-nowrap items-center gap-0.5 rounded-lg border border-border/50 bg-muted/15 p-0.5">
               <DropdownMenu open={filterOpen} onOpenChange={setFilterOpen}>
                 <DropdownMenuTrigger asChild>
-                  <Button variant="outline" size="sm" className="h-8 gap-1.5 transition-colors duration-150" aria-label="Filter projects">
-                    <Filter className="h-4 w-4" />
+                  <Button
+                    variant="ghost"
+                    size="sm"
+                    className="h-8 gap-1.5 rounded-md border-transparent bg-transparent text-xs font-medium text-muted-foreground transition-all duration-200 hover:bg-background hover:text-foreground hover:shadow-sm"
+                    aria-label="Filter projects"
+                  >
+                    <Filter className="h-3.5 w-3.5" />
                     Filters
                     {activeFilterCount > 0 && (
-                      <span className="flex h-5 min-w-[20px] items-center justify-center rounded-full bg-primary px-1.5 text-[11px] font-medium text-primary-foreground">
+                      <span className="flex h-4 min-w-[18px] items-center justify-center rounded-full bg-primary px-1 text-[10px] font-bold text-primary-foreground">
                         {activeFilterCount}
                       </span>
                     )}
@@ -1370,28 +1407,44 @@ export default function ProjectsPage() {
                   </div>
                 </DropdownMenuContent>
               </DropdownMenu>
-              <div className="flex items-center rounded-lg border bg-muted/30 p-0.5">
-                <Button
-                  variant={viewMode === "grid" ? "secondary" : "ghost"}
-                  size="sm"
-                  className="h-8 px-2.5 transition-colors duration-150"
-                  onClick={() => setViewMode("grid")}
-                  aria-label="Grid view"
-                >
-                  <GridViewIcon className="h-4 w-4" />
-                </Button>
-                <Button
-                  variant={viewMode === "list" ? "secondary" : "ghost"}
-                  size="sm"
-                  className="h-8 px-2.5 transition-colors duration-150"
-                  onClick={() => setViewMode("list")}
-                  aria-label="List view"
-                >
-                  <ListViewIcon className="h-4 w-4" />
-                </Button>
-              </div>
+              <div className="mx-0.5 h-5 w-px bg-border/50" aria-hidden />
+
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn(
+                  "h-8 w-8 rounded-md p-0 transition-all duration-200",
+                  viewMode === "grid"
+                    ? "bg-violet-500/10 text-violet-700 shadow-sm hover:bg-violet-500/15 hover:text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/20 dark:hover:text-violet-300"
+                    : "text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-sm"
+                )}
+                onClick={() => setViewMode("grid")}
+                aria-label="Grid view"
+              >
+                <GridViewIcon className="h-4 w-4" />
+              </Button>
+              <Button
+                variant="ghost"
+                size="sm"
+                className={cn(
+                  "h-8 w-8 rounded-md p-0 transition-all duration-200",
+                  viewMode === "list"
+                    ? "bg-violet-500/10 text-violet-700 shadow-sm hover:bg-violet-500/15 hover:text-violet-700 dark:bg-violet-500/15 dark:text-violet-300 dark:hover:bg-violet-500/20 dark:hover:text-violet-300"
+                    : "text-muted-foreground hover:bg-background hover:text-foreground hover:shadow-sm"
+                )}
+                onClick={() => setViewMode("list")}
+                aria-label="List view"
+              >
+                <ListViewIcon className="h-4 w-4" />
+              </Button>
+
+              <div className="mx-0.5 h-5 w-px bg-border/50" aria-hidden />
+
               <Select value={sortKeyFromSort} onValueChange={handleSortKeyChange}>
-                <SelectTrigger className="h-9 w-[min(100%,180px)] border-border/60 bg-card text-sm" aria-label="Sort by">
+                <SelectTrigger
+                  className="h-8 w-[148px] shrink-0 border-transparent bg-transparent text-xs font-medium text-muted-foreground shadow-none hover:bg-background hover:text-foreground"
+                  aria-label="Sort by"
+                >
                   <SelectValue placeholder="Sort by" />
                 </SelectTrigger>
                 <SelectContent>
@@ -1402,26 +1455,33 @@ export default function ProjectsPage() {
                   ))}
                 </SelectContent>
               </Select>
+              </div>
             </div>
 
             {!isLoading && projects.length > 0 && (
-              <p className="text-[13px] leading-relaxed text-muted-foreground">
+              <div className="flex flex-wrap items-center gap-1.5">
                 {cockpitSummary.statsPending ? (
-                  <span>Loading workspace overview…</span>
+                  <span className="text-[13px] text-muted-foreground">Loading workspace overview…</span>
                 ) : (
                   <>
-                    <span className="font-medium tabular-nums text-foreground/90">
-                      {cockpitSummary.active} active project{cockpitSummary.active === 1 ? "" : "s"}
-                    </span>
-                    <span className="mx-2 text-border/50">·</span>
-                    <span className="tabular-nums">{cockpitSummary.totalTasks} tasks</span>
-                    <span className="mx-2 text-border/50">·</span>
-                    <span className="tabular-nums">{cockpitSummary.totalOverdue} overdue</span>
-                    <span className="mx-2 text-border/50">·</span>
-                    <span className="tabular-nums">{cockpitSummary.avgCompletion}% average completion</span>
+                    <StatChip
+                      icon={FolderKanban}
+                      label={`${cockpitSummary.active} active project${cockpitSummary.active === 1 ? "" : "s"}`}
+                    />
+                    <StatChip icon={ListTodo} label={`${cockpitSummary.totalTasks} tasks`} />
+                    <StatChip
+                      icon={CalendarClock}
+                      label={`${cockpitSummary.totalOverdue} overdue`}
+                      tone={cockpitSummary.totalOverdue > 0 ? "danger" : "neutral"}
+                    />
+                    <StatChip
+                      icon={CheckCircle2}
+                      label={`${cockpitSummary.avgCompletion}% avg completion`}
+                      tone="violet"
+                    />
                   </>
                 )}
-              </p>
+              </div>
             )}
 
             {!isLoading && projects.length > 0 && (

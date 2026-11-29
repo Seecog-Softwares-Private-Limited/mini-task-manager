@@ -58,6 +58,7 @@ const HEALTH_CONFIG: Record<
     dot: string;
     summaryBg: string;
     summaryBorder: string;
+    topBar: string;
   }
 > = {
   "on-track": {
@@ -67,6 +68,7 @@ const HEALTH_CONFIG: Record<
     dot: "bg-emerald-400/70",
     summaryBg: "bg-emerald-50/35 dark:bg-emerald-500/5",
     summaryBorder: "border-emerald-200/45 dark:border-emerald-500/15",
+    topBar: "bg-emerald-500/70",
   },
   "at-risk": {
     label: "At Risk",
@@ -75,6 +77,7 @@ const HEALTH_CONFIG: Record<
     dot: "bg-orange-400/60",
     summaryBg: "bg-orange-50/30 dark:bg-orange-500/5",
     summaryBorder: "border-orange-200/40 dark:border-orange-500/12",
+    topBar: "bg-orange-400/70",
   },
   delayed: {
     label: "Delayed",
@@ -83,6 +86,7 @@ const HEALTH_CONFIG: Record<
     dot: "bg-amber-400/55",
     summaryBg: "bg-amber-50/30 dark:bg-amber-500/5",
     summaryBorder: "border-amber-200/40 dark:border-amber-500/12",
+    topBar: "bg-amber-400/70",
   },
   blocked: {
     label: "Blocked",
@@ -91,6 +95,7 @@ const HEALTH_CONFIG: Record<
     dot: "bg-red-500/60",
     summaryBg: "bg-red-50/22 dark:bg-red-500/5",
     summaryBorder: "border-red-200/35 dark:border-red-500/12",
+    topBar: "bg-red-500/70",
   },
 };
 
@@ -343,6 +348,13 @@ export function ProjectCard({
         }
       }}
     >
+      {!isTemp && (
+        <div
+          className={cn("absolute inset-x-0 top-0 z-10 h-[3px]", HEALTH_CONFIG[health].topBar)}
+          aria-hidden
+        />
+      )}
+
       {!isTemp && (
         <div
           className={cn(
