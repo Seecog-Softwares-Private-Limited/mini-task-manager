@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { fetchProject } from "@/services/api/projects.api";
 import { fetchProjectMembers } from "@/services/api/members.api";
@@ -15,12 +16,10 @@ import { Card, CardContent } from "@/components/ui/card";
 
 export default function ProjectLayout({
   children,
-  params,
 }: {
   children: React.ReactNode;
-  params: { id: string };
 }) {
-  const { id } = params;
+  const { id } = useParams<{ id: string }>();
   const { orgId } = useTenant();
 
   const { data: project, isLoading, error, isError, refetch } = useQuery({

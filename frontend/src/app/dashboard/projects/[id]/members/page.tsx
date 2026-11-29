@@ -1,12 +1,13 @@
 "use client";
 
+import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { fetchProject } from "@/services/api/projects.api";
 import { useTenant } from "@/context/tenant-context";
 import { ProjectMembers } from "@/components/projects/project-members";
 
-export default function ProjectMembersPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function ProjectMembersPage() {
+  const { id } = useParams<{ id: string }>();
   const { orgId } = useTenant();
 
   const { data: project } = useQuery({

@@ -1,7 +1,7 @@
 "use client";
 
 import { useMemo, useState, useCallback, useEffect } from "react";
-import { useSearchParams, useRouter } from "next/navigation";
+import { useParams, useSearchParams, useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchProject } from "@/services/api/projects.api";
 import { fetchWorkflowsByProject, fetchWorkflowStatuses, createDefaultWorkflow } from "@/services/api/workflows.api";
@@ -75,8 +75,8 @@ function getCurrentUserId(): string | null {
   }
 }
 
-export default function ProjectBoardPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function ProjectBoardPage() {
+  const { id } = useParams<{ id: string }>();
   const { orgId } = useTenant();
   const queryClient = useQueryClient();
   const searchParams = useSearchParams();

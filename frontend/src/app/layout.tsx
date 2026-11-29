@@ -13,6 +13,13 @@ const inter = Inter({
 /** Bump when replacing brand icons so browsers drop stale orange/old favicons. */
 const ICON_V = "20260722";
 
+// Every route here is auth-gated and client-rendered (dashboard, admin,
+// super-admin); static prerendering buys nothing and Next 15's build-time
+// static generation worker intermittently crashes on some of these pages
+// ("Cannot read properties of null (reading 'useState')"). Force dynamic
+// rendering app-wide instead of chasing that per-page.
+export const dynamic = "force-dynamic";
+
 export const metadata: Metadata = {
   title: "OpsPick",
   description: "OpsPick – organize your work with ease",

@@ -1,6 +1,7 @@
 "use client";
 
 import { useState } from "react";
+import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { fetchProject } from "@/services/api/projects.api";
 import { fetchWorkflowsByProject, fetchWorkflowStatuses } from "@/services/api/workflows.api";
@@ -21,8 +22,8 @@ import { useCreateProjectInvitation } from "@/hooks/use-project-invitations";
 import { ProjectInviteMemberModal } from "@/components/projects/project-invite-member-modal";
 import { Plus, UserPlus } from "lucide-react";
 
-export default function ProjectOverviewPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function ProjectOverviewPage() {
+  const { id } = useParams<{ id: string }>();
   const { orgId } = useTenant();
   const queryClient = useQueryClient();
   const { toast } = useToast();

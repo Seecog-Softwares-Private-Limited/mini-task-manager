@@ -1,12 +1,14 @@
 "use client";
 
+import { useParams } from "next/navigation";
 import { useQuery } from "@tanstack/react-query";
 import { fetchSuperAdminTenantById } from "@/services/api/super-admin.api";
 
-export default function SuperAdminTenantDetailPage({ params }: { params: { id: string } }) {
+export default function SuperAdminTenantDetailPage() {
+  const { id } = useParams<{ id: string }>();
   const { data, isLoading } = useQuery({
-    queryKey: ["super-admin", "tenant", params.id],
-    queryFn: () => fetchSuperAdminTenantById(params.id),
+    queryKey: ["super-admin", "tenant", id],
+    queryFn: () => fetchSuperAdminTenantById(id),
   });
 
   if (isLoading) return <p className="text-sm text-muted-foreground">Loading tenant details...</p>;

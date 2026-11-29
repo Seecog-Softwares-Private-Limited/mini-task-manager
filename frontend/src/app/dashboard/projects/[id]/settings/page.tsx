@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
+import { useParams, useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchProject, updateProject, deleteProjectPermanently } from "@/services/api/projects.api";
 import { useTenant } from "@/context/tenant-context";
@@ -12,8 +12,8 @@ import { useToast } from "@/components/ui/use-toast";
 import { parseApiError } from "@/services/api/client";
 import { Settings, Archive, ArchiveRestore, Trash2 } from "lucide-react";
 
-export default function ProjectSettingsPage({ params }: { params: { id: string } }) {
-  const { id } = params;
+export default function ProjectSettingsPage() {
+  const { id } = useParams<{ id: string }>();
   const router = useRouter();
   const { orgId } = useTenant();
   const queryClient = useQueryClient();

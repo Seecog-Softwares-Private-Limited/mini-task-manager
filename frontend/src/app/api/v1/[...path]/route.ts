@@ -253,26 +253,26 @@ async function proxy(request: NextRequest, pathSegments: string[] | undefined) {
   }
 }
 
-type RouteCtx = { params: { path?: string[] } };
+type RouteCtx = { params: Promise<{ path?: string[] }> };
 
 export async function GET(request: NextRequest, ctx: RouteCtx) {
-  return proxy(request, ctx.params.path);
+  return proxy(request, (await ctx.params).path);
 }
 
 export async function POST(request: NextRequest, ctx: RouteCtx) {
-  return proxy(request, ctx.params.path);
+  return proxy(request, (await ctx.params).path);
 }
 
 export async function PUT(request: NextRequest, ctx: RouteCtx) {
-  return proxy(request, ctx.params.path);
+  return proxy(request, (await ctx.params).path);
 }
 
 export async function PATCH(request: NextRequest, ctx: RouteCtx) {
-  return proxy(request, ctx.params.path);
+  return proxy(request, (await ctx.params).path);
 }
 
 export async function DELETE(request: NextRequest, ctx: RouteCtx) {
-  return proxy(request, ctx.params.path);
+  return proxy(request, (await ctx.params).path);
 }
 
 export async function OPTIONS(request: NextRequest) {
