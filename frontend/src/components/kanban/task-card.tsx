@@ -246,17 +246,11 @@ const QUICK_ACTION_BTN = cn(
 );
 
 const EXEC_RECURRING_ACTIONS = cn(
-  "absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-1 border-t border-border/40 bg-background/95 px-2 py-1.5 backdrop-blur-md",
-  "translate-y-full opacity-0 transition-all duration-300",
-  "group-hover/card:translate-y-0 group-hover/card:opacity-100",
-  "group-focus-within/card:translate-y-0 group-focus-within/card:opacity-100"
+  "absolute inset-x-0 bottom-0 z-20 flex items-center justify-between gap-1 border-t border-border/40 bg-background/95 px-2 py-1.5 backdrop-blur-md"
 );
 
 const QUICK_ACTIONS_BAR = cn(
   "absolute right-1.5 top-1.5 z-20 flex items-center gap-px rounded-md border border-border/45 bg-background/92 p-px shadow-sm backdrop-blur-sm",
-  "pointer-events-none opacity-0 transition-all duration-200",
-  "group-hover/card:pointer-events-auto group-hover/card:opacity-100",
-  "group-focus-within/card:pointer-events-auto group-focus-within/card:opacity-100",
   "dark:bg-card/92"
 );
 
