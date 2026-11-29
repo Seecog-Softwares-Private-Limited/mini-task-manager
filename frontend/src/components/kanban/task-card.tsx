@@ -507,16 +507,22 @@ export function TaskMetaRow({
   attachmentsCount: number;
   className?: string;
 }) {
+  if (commentsCount === 0 && attachmentsCount === 0) return null;
+
   return (
     <div className={cn("flex items-center gap-2.5 text-[10px] font-medium tabular-nums text-muted-foreground", className)}>
-      <span className="inline-flex items-center gap-1" aria-label={`${commentsCount} comments`}>
-        <MessageSquare className="h-3 w-3 opacity-70" strokeWidth={2} />
-        {commentsCount}
-      </span>
-      <span className="inline-flex items-center gap-1" aria-label={`${attachmentsCount} attachments`}>
-        <Paperclip className="h-3 w-3 opacity-70" strokeWidth={2} />
-        {attachmentsCount}
-      </span>
+      {commentsCount > 0 ? (
+        <span className="inline-flex items-center gap-1" aria-label={`${commentsCount} comments`}>
+          <MessageSquare className="h-3 w-3 opacity-70" strokeWidth={2} />
+          {commentsCount}
+        </span>
+      ) : null}
+      {attachmentsCount > 0 ? (
+        <span className="inline-flex items-center gap-1" aria-label={`${attachmentsCount} attachments`}>
+          <Paperclip className="h-3 w-3 opacity-70" strokeWidth={2} />
+          {attachmentsCount}
+        </span>
+      ) : null}
     </div>
   );
 }
@@ -1302,7 +1308,7 @@ export function TaskCard({
               }
               className={cn("h-2 w-2 shrink-0 rounded-full", statusBulbClass)}
             />
-            <span className="rounded-md bg-muted/50 px-1.5 py-0.5 font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground">
+            <span className="font-mono text-[10px] font-medium uppercase tracking-wider text-muted-foreground/60">
               #{task.id.slice(0, 4).toUpperCase()}
             </span>
             {taskType ? <TagInferredBadge tagType={taskType} /> : null}

@@ -27,7 +27,7 @@ export const APP_LABEL_UPPER = cn(
 
 /** Kanban task card typography */
 export const TASK_CARD_TITLE = cn(
-  "line-clamp-2 text-[14px] font-semibold leading-[1.35] tracking-[-0.01em] text-foreground"
+  "line-clamp-2 text-[15px] font-semibold leading-[1.35] tracking-[-0.01em] text-foreground"
 );
 
 export const TASK_CARD_TITLE_DONE = cn(TASK_CARD_TITLE, "font-medium text-muted-foreground");

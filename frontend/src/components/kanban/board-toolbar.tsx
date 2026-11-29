@@ -85,12 +85,20 @@ const FILTER_BTN = cn(
   "hover:border-border hover:bg-muted/30"
 );
 
+/** Grouped variant — sits inside FILTER_GROUP_WRAP, so no border/bg of its own at rest. */
+const FILTER_BTN_GROUPED = cn(
+  "h-[26px] gap-1.5 rounded-md border-transparent bg-transparent text-xs font-medium text-muted-foreground",
+  "transition-all duration-200 hover:bg-background hover:text-foreground hover:shadow-sm"
+);
+
+const FILTER_GROUP_WRAP = "inline-flex items-center gap-0.5 rounded-lg border border-border/50 bg-muted/15 p-0.5";
+
 const SEGMENTED_WRAP = "inline-flex items-center rounded-lg border border-border/60 bg-muted/20 p-0.5";
 const SEGMENTED_ITEM = (active: boolean) =>
   cn(
     "h-[26px] rounded-md px-2.5 text-xs font-medium transition-all duration-200",
     active
-      ? "bg-background text-foreground shadow-sm"
+      ? "bg-violet-500/10 text-violet-700 shadow-sm dark:bg-violet-500/15 dark:text-violet-300"
       : "text-muted-foreground hover:text-foreground"
   );
 
@@ -209,148 +217,150 @@ export function BoardToolbar({
           ) : null}
         </div>
 
-        {/* Priority filter */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className={cn(
-                FILTER_BTN,
-                filters.priority.length > 0 && "border-violet-400/40 bg-violet-50/50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300"
-              )}
-            >
-              <Flag className="h-3.5 w-3.5" />
-              Priority
-              {filters.priority.length > 0 && (
-                <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
-                  {filters.priority.length}
-                </span>
-              )}
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-44">
-            <DropdownMenuLabel className="text-xs">Filter by priority</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {PRIORITIES.map((p) => (
-              <DropdownMenuCheckboxItem
-                key={p.value}
-                checked={filters.priority.includes(p.value)}
-                onCheckedChange={() => toggleArrayFilter("priority", p.value)}
-              >
-                <span className="flex items-center gap-2">
-                  <span className={cn("h-2 w-2 rounded-full", p.color)} />
-                  {p.label}
-                </span>
-              </DropdownMenuCheckboxItem>
-            ))}
-          </DropdownMenuContent>
-        </DropdownMenu>
-
-        {/* Assignee filter */}
-        {assigneeEntries.length > 0 && (
+        {/* Filter group: Priority, Assignee, Sort — grouped so they read as one control, not three */}
+        <div className={FILTER_GROUP_WRAP}>
           <DropdownMenu>
             <DropdownMenuTrigger asChild>
               <Button
                 variant="outline"
                 size="sm"
                 className={cn(
-                  FILTER_BTN,
-                  filters.assignee.length > 0 && "border-violet-400/40 bg-violet-50/50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300"
+                  FILTER_BTN_GROUPED,
+                  filters.priority.length > 0 && "bg-violet-50/70 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"
                 )}
               >
-                <User className="h-3.5 w-3.5" />
-                Assignee
-                {filters.assignee.length > 0 && (
+                <Flag className="h-3.5 w-3.5" />
+                Priority
+                {filters.priority.length > 0 && (
                   <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
-                    {filters.assignee.length}
+                    {filters.priority.length}
                   </span>
                 )}
               </Button>
             </DropdownMenuTrigger>
-            <DropdownMenuContent align="start" className="w-80 max-h-80 overflow-y-auto p-0">
-              <div className="p-3 pb-2">
-                <DropdownMenuLabel className="px-0 text-xs">Filter by assignee</DropdownMenuLabel>
-              </div>
-              <AssigneeBulkActions
-                filteredCount={assigneeEntries.length}
-                allSelected={allAssigneesFilterSelected}
-                selectedCount={selectedAssigneeFilterCount}
-                onToggleSelectAll={toggleAllAssigneeFilters}
-                clearLabel="Clear filters"
-                onClear={() => updateFilter("assignee", [])}
-              />
+            <DropdownMenuContent align="start" className="w-44">
+              <DropdownMenuLabel className="text-xs">Filter by priority</DropdownMenuLabel>
               <DropdownMenuSeparator />
-              <div className="max-h-60 overflow-y-auto px-1 pb-1">
-              {assigneeEntries.map(([userId, info]) => (
+              {PRIORITIES.map((p) => (
                 <DropdownMenuCheckboxItem
-                  key={userId}
-                  checked={filters.assignee.includes(userId)}
-                  onCheckedChange={() => toggleArrayFilter("assignee", userId)}
-                  className="items-center py-2"
+                  key={p.value}
+                  checked={filters.priority.includes(p.value)}
+                  onCheckedChange={() => toggleArrayFilter("priority", p.value)}
                 >
-                  <div className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <UserAvatar
-                      userId={userId}
-                      name={info.name}
-                      avatarUrl={info.avatarUrl}
-                      className="h-6 w-6"
-                      fallbackClassName="text-[9px]"
-                    />
-                    <span className="min-w-0 flex-1 break-all text-sm leading-snug">
-                      {info.name}
-                    </span>
-                  </div>
+                  <span className="flex items-center gap-2">
+                    <span className={cn("h-2 w-2 rounded-full", p.color)} />
+                    {p.label}
+                  </span>
                 </DropdownMenuCheckboxItem>
               ))}
-              </div>
             </DropdownMenuContent>
           </DropdownMenu>
-        )}
 
-        {/* Sort dropdown */}
-        <DropdownMenu>
-          <DropdownMenuTrigger asChild>
-            <Button
-              variant="outline"
-              size="sm"
-              className={cn(
-                FILTER_BTN,
-                (filters.sortBy !== "completed" || filters.sortDir !== "asc") &&
-                  "border-violet-400/40 bg-violet-50/50 text-violet-700 dark:border-violet-500/30 dark:bg-violet-500/10 dark:text-violet-300"
-              )}
-            >
-              <ArrowUpDown className="h-3.5 w-3.5" />
-              Sort
-            </Button>
-          </DropdownMenuTrigger>
-          <DropdownMenuContent align="start" className="w-44">
-            <DropdownMenuLabel className="text-xs">Sort by</DropdownMenuLabel>
-            <DropdownMenuSeparator />
-            {SORT_OPTIONS.map((opt) => (
-              <DropdownMenuCheckboxItem
-                key={opt.value}
-                checked={filters.sortBy === opt.value}
-                onCheckedChange={() => updateFilter("sortBy", opt.value)}
+          {/* Assignee filter */}
+          {assigneeEntries.length > 0 && (
+            <DropdownMenu>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  variant="outline"
+                  size="sm"
+                  className={cn(
+                    FILTER_BTN_GROUPED,
+                    filters.assignee.length > 0 && "bg-violet-50/70 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"
+                  )}
+                >
+                  <User className="h-3.5 w-3.5" />
+                  Assignee
+                  {filters.assignee.length > 0 && (
+                    <span className="flex h-4 w-4 items-center justify-center rounded-full bg-primary text-[10px] font-bold text-primary-foreground">
+                      {filters.assignee.length}
+                    </span>
+                  )}
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent align="start" className="w-80 max-h-80 overflow-y-auto p-0">
+                <div className="p-3 pb-2">
+                  <DropdownMenuLabel className="px-0 text-xs">Filter by assignee</DropdownMenuLabel>
+                </div>
+                <AssigneeBulkActions
+                  filteredCount={assigneeEntries.length}
+                  allSelected={allAssigneesFilterSelected}
+                  selectedCount={selectedAssigneeFilterCount}
+                  onToggleSelectAll={toggleAllAssigneeFilters}
+                  clearLabel="Clear filters"
+                  onClear={() => updateFilter("assignee", [])}
+                />
+                <DropdownMenuSeparator />
+                <div className="max-h-60 overflow-y-auto px-1 pb-1">
+                {assigneeEntries.map(([userId, info]) => (
+                  <DropdownMenuCheckboxItem
+                    key={userId}
+                    checked={filters.assignee.includes(userId)}
+                    onCheckedChange={() => toggleArrayFilter("assignee", userId)}
+                    className="items-center py-2"
+                  >
+                    <div className="flex min-w-0 flex-1 items-center gap-2.5">
+                      <UserAvatar
+                        userId={userId}
+                        name={info.name}
+                        avatarUrl={info.avatarUrl}
+                        className="h-6 w-6"
+                        fallbackClassName="text-[9px]"
+                      />
+                      <span className="min-w-0 flex-1 break-all text-sm leading-snug">
+                        {info.name}
+                      </span>
+                    </div>
+                  </DropdownMenuCheckboxItem>
+                ))}
+                </div>
+              </DropdownMenuContent>
+            </DropdownMenu>
+          )}
+
+          {/* Sort dropdown */}
+          <DropdownMenu>
+            <DropdownMenuTrigger asChild>
+              <Button
+                variant="outline"
+                size="sm"
+                className={cn(
+                  FILTER_BTN_GROUPED,
+                  (filters.sortBy !== "urgency" || filters.sortDir !== "asc") &&
+                    "bg-violet-50/70 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"
+                )}
               >
-                {opt.label}
+                <ArrowUpDown className="h-3.5 w-3.5" />
+                Sort
+              </Button>
+            </DropdownMenuTrigger>
+            <DropdownMenuContent align="start" className="w-44">
+              <DropdownMenuLabel className="text-xs">Sort by</DropdownMenuLabel>
+              <DropdownMenuSeparator />
+              {SORT_OPTIONS.map((opt) => (
+                <DropdownMenuCheckboxItem
+                  key={opt.value}
+                  checked={filters.sortBy === opt.value}
+                  onCheckedChange={() => updateFilter("sortBy", opt.value)}
+                >
+                  {opt.label}
+                </DropdownMenuCheckboxItem>
+              ))}
+              <DropdownMenuSeparator />
+              <DropdownMenuCheckboxItem
+                checked={filters.sortDir === "asc"}
+                onCheckedChange={() => updateFilter("sortDir", "asc")}
+              >
+                Ascending
               </DropdownMenuCheckboxItem>
-            ))}
-            <DropdownMenuSeparator />
-            <DropdownMenuCheckboxItem
-              checked={filters.sortDir === "asc"}
-              onCheckedChange={() => updateFilter("sortDir", "asc")}
-            >
-              Ascending
-            </DropdownMenuCheckboxItem>
-            <DropdownMenuCheckboxItem
-              checked={filters.sortDir === "desc"}
-              onCheckedChange={() => updateFilter("sortDir", "desc")}
-            >
-              Descending
-            </DropdownMenuCheckboxItem>
-          </DropdownMenuContent>
-        </DropdownMenu>
+              <DropdownMenuCheckboxItem
+                checked={filters.sortDir === "desc"}
+                onCheckedChange={() => updateFilter("sortDir", "desc")}
+              >
+                Descending
+              </DropdownMenuCheckboxItem>
+            </DropdownMenuContent>
+          </DropdownMenu>
+        </div>
 
         {showRecurrenceFilter ? (
         <div className={SEGMENTED_WRAP}>

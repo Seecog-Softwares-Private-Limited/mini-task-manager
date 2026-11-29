@@ -20,33 +20,50 @@ import { WhatsNewBanner } from "@/components/feature-tour/whats-new-banner";
 import { SystemStatusWidget } from "@/components/observability/system-status-widget";
 import { PlanUsageWidget } from "@/components/PlanUsageWidget";
 import { cn } from "@/lib/utils";
-import { FolderKanban, Users, CheckCircle2, TrendingUp, ArrowRight, Plus, Building2, Layers3, ListTodo, CircleDashed, CircleCheckBig } from "lucide-react";
+import { FolderKanban, Users, CheckCircle2, TrendingUp, ArrowRight, Plus, Building2, Layers3, ListTodo, CircleDashed, CircleCheckBig, Sparkles } from "lucide-react";
+
+const STAT_ACCENTS = {
+  violet: { bar: "bg-violet-500", iconWrap: "bg-violet-500/10", icon: "text-violet-600" },
+  primary: { bar: "bg-primary", iconWrap: "bg-primary/10", icon: "text-primary" },
+  info: { bar: "bg-info", iconWrap: "bg-info/10", icon: "text-info" },
+  success: { bar: "bg-success", iconWrap: "bg-success/10", icon: "text-success" },
+} as const;
 
 function StatCard({
   title,
   value,
   icon,
-  tintClass,
+  accent,
   note,
+  delayMs = 0,
 }: {
   title: string;
   value: string | number;
   icon: React.ReactNode;
-  tintClass: string;
+  accent: keyof typeof STAT_ACCENTS;
   note?: string;
+  delayMs?: number;
 }) {
+  const tone = STAT_ACCENTS[accent];
   return (
-    <Card className="group relative overflow-hidden border-border/70">
+    <Card
+      className="group relative overflow-hidden border-border/70 opacity-0 animate-slide-up"
+      style={{ animationDelay: `${delayMs}ms`, animationFillMode: "forwards" }}
+    >
+      <div className={cn("absolute inset-x-0 top-0 h-[3px]", tone.bar)} />
       <div className="absolute inset-0 bg-gradient-to-br from-primary/[0.05] to-transparent opacity-0 transition-opacity duration-500 group-hover:opacity-100" />
       <CardContent className="relative p-5">
-        <div className="flex items-center justify-between">
-          <span className={cn("inline-flex h-10 w-10 items-center justify-center rounded-xl", tintClass)}>
-            {icon}
-          </span>
-          <TrendingUp className="h-4 w-4 text-emerald-500" />
-        </div>
-        <p className="mt-3 text-2xl font-bold tracking-tight">{value}</p>
-        <p className="mt-0.5 text-xs uppercase tracking-[0.11em] text-muted-foreground">{title}</p>
+        <span
+          className={cn(
+            "inline-flex h-11 w-11 items-center justify-center rounded-xl transition-transform duration-300 group-hover:scale-105",
+            tone.iconWrap,
+            tone.icon
+          )}
+        >
+          {icon}
+        </span>
+        <p className="mt-4 text-[28px] font-bold leading-none tracking-tight tabular-nums">{value}</p>
+        <p className="mt-2 text-xs font-medium uppercase tracking-[0.1em] text-muted-foreground">{title}</p>
         {note ? <p className="mt-2 text-xs text-muted-foreground">{note}</p> : null}
       </CardContent>
     </Card>
@@ -175,13 +192,26 @@ export default function DashboardPage() {
   return (
     <div className="space-y-8" data-cy="dashboard-page">
       {/* Hero greeting */}
-      <div className="relative overflow-hidden rounded-2xl gradient-bg p-8 text-white shadow-lg shadow-primary/20">
-        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.15),transparent)]" />
+      <div className="group relative overflow-hidden rounded-2xl gradient-bg p-8 text-white shadow-lg shadow-primary/20 animate-slide-up">
+        <div className="absolute inset-0 bg-[radial-gradient(ellipse_at_top_right,rgba(255,255,255,0.18),transparent_60%)]" />
+        <div
+          className="absolute inset-0 opacity-[0.07]"
+          style={{
+            backgroundImage:
+              "radial-gradient(circle, rgba(255,255,255,0.9) 1px, transparent 1px)",
+            backgroundSize: "20px 20px",
+          }}
+        />
+        <div className="absolute -right-16 -bottom-20 h-56 w-56 rounded-full bg-white/10 blur-2xl transition-transform duration-700 group-hover:scale-110" />
+        <div className="absolute right-12 top-6 h-20 w-20 rounded-full bg-white/10 blur-xl" />
         <div className="relative z-10">
+          <div className="mb-4 inline-flex h-11 w-11 items-center justify-center rounded-2xl bg-white/15 shadow-inner ring-1 ring-white/20 backdrop-blur-sm">
+            <Sparkles className="h-5 w-5 text-white" />
+          </div>
           <h1 className="text-3xl font-bold tracking-tight">
             Welcome back, {firstName}
           </h1>
-          <p className="mt-2 text-white/70 max-w-lg">
+          <p className="mt-2 text-white/75 max-w-lg">
             Here&apos;s an overview of your workspace. Manage projects, track tasks, and keep your team aligned.
           </p>
           {!orgId && (
@@ -214,71 +244,79 @@ export default function DashboardPage() {
                 <StatCard
                   title="Total Workspaces"
                   value={workspaces.length}
-                  icon={<Layers3 className="h-5 w-5 text-violet-600" />}
-                  tintClass="bg-violet-500/10"
+                  icon={<Layers3 className="h-5 w-5" />}
+                  accent="violet"
                   note="Across your account"
+                  delayMs={0}
                 />
                 <StatCard
                   title="Projects In Workspace"
                   value={activeProjects.length}
-                  icon={<FolderKanban className="h-5 w-5 text-primary" />}
-                  tintClass="bg-primary/10"
+                  icon={<FolderKanban className="h-5 w-5" />}
+                  accent="primary"
                   note="Active projects only"
+                  delayMs={60}
                 />
                 <StatCard
                   title="Tasks In Projects"
                   value={statusMetrics.totalTasks}
-                  icon={<CheckCircle2 className="h-5 w-5 text-blue-600" />}
-                  tintClass="bg-blue-500/10"
+                  icon={<CheckCircle2 className="h-5 w-5" />}
+                  accent="info"
                   note="Derived from active projects"
+                  delayMs={120}
                 />
                 <StatCard
                   title="Completed Rate"
                   value={`${statusMetrics.completionRate}%`}
-                  icon={<TrendingUp className="h-5 w-5 text-emerald-600" />}
-                  tintClass="bg-emerald-500/10"
+                  icon={<TrendingUp className="h-5 w-5" />}
+                  accent="success"
                   note={`${statusMetrics.completed} completed tasks`}
+                  delayMs={180}
                 />
               </>
             )}
           </div>
 
           <div className="grid gap-4 lg:grid-cols-3">
-            <Card className="lg:col-span-2">
+            <Card className="lg:col-span-2 animate-slide-up" style={{ animationDelay: "220ms" }}>
               <CardHeader>
                 <CardTitle className="text-base">Task Status Distribution</CardTitle>
               </CardHeader>
-              <CardContent className="space-y-4">
+              <CardContent className="space-y-5">
                 {[
                   {
                     label: "To Do",
                     value: statusMetrics.todo,
                     pct: statusMetrics.totalTasks ? Math.round((statusMetrics.todo / statusMetrics.totalTasks) * 100) : 0,
-                    barClass: "bg-slate-400",
+                    barClass: "bg-muted-foreground/40",
+                    dotClass: "bg-muted-foreground/40",
                     icon: <ListTodo className="h-4 w-4" />,
                   },
                   {
                     label: "In Progress",
                     value: statusMetrics.inProgress,
                     pct: statusMetrics.totalTasks ? Math.round((statusMetrics.inProgress / statusMetrics.totalTasks) * 100) : 0,
-                    barClass: "bg-amber-500",
+                    barClass: "bg-warning",
+                    dotClass: "bg-warning",
                     icon: <CircleDashed className="h-4 w-4" />,
                   },
                   {
                     label: "Completed",
                     value: statusMetrics.completed,
                     pct: statusMetrics.totalTasks ? Math.round((statusMetrics.completed / statusMetrics.totalTasks) * 100) : 0,
-                    barClass: "bg-emerald-500",
+                    barClass: "bg-success",
+                    dotClass: "bg-success",
                     icon: <CircleCheckBig className="h-4 w-4" />,
                   },
                 ].map((item) => (
                   <div key={item.label} className="space-y-1.5">
                     <div className="flex items-center justify-between text-sm">
                       <span className="inline-flex items-center gap-1.5 text-muted-foreground">
+                        <span className={cn("inline-flex h-2 w-2 rounded-full", item.dotClass)} />
                         {item.icon}
                         {item.label}
                       </span>
-                      <span className="font-medium text-foreground">
+                      <span className="font-medium text-foreground tabular-nums">
                         {item.value} <span className="text-muted-foreground">({item.pct}%)</span>
                       </span>
                     </div>
@@ -292,13 +330,13 @@ export default function DashboardPage() {
                 ))}
               </CardContent>
             </Card>
-            <Card>
+            <Card className="animate-slide-up" style={{ animationDelay: "280ms" }}>
               <CardHeader>
                 <CardTitle className="text-base">Completion Ring</CardTitle>
               </CardHeader>
-              <CardContent className="flex flex-col items-center justify-center gap-3">
+              <CardContent className="flex flex-col items-center justify-center gap-4">
                 <div
-                  className="relative h-36 w-36 rounded-full animate-in fade-in zoom-in-95 duration-500"
+                  className="relative h-36 w-36 rounded-full shadow-premium animate-in fade-in zoom-in-95 duration-500"
                   style={donutStyle}
                   aria-label="Task completion ring"
                   role="img"
@@ -306,10 +344,21 @@ export default function DashboardPage() {
                   <div className="absolute inset-[18px] rounded-full bg-background shadow-inner" />
                   <div className="absolute inset-0 flex items-center justify-center">
                     <div className="text-center">
-                      <p className="text-2xl font-bold">{statusMetrics.completionRate}%</p>
+                      <p className="text-2xl font-bold tabular-nums">{statusMetrics.completionRate}%</p>
                       <p className="text-[11px] uppercase tracking-[0.1em] text-muted-foreground">Done</p>
                     </div>
                   </div>
+                </div>
+                <div className="flex items-center gap-3 text-[11px] text-muted-foreground">
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-success" /> Done
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-warning" /> Active
+                  </span>
+                  <span className="inline-flex items-center gap-1">
+                    <span className="h-1.5 w-1.5 rounded-full bg-muted" /> To do
+                  </span>
                 </div>
                 <p className="text-xs text-muted-foreground text-center">
                   {statusMetrics.completed} of {statusMetrics.totalTasks} tasks completed
