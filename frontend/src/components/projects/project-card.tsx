@@ -346,8 +346,7 @@ export function ProjectCard({
       {!isTemp && (
         <div
           className={cn(
-            "pointer-events-none absolute inset-x-0 bottom-0 z-10 flex h-8 items-center gap-0.5 border-t border-slate-200/50 bg-gradient-to-t from-white via-white/95 to-white/80 px-1.5 opacity-0 backdrop-blur-sm transition-opacity duration-150",
-            "group-hover/card:pointer-events-auto group-hover/card:opacity-100 group-focus-within/card:pointer-events-auto group-focus-within/card:opacity-100",
+            "pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex h-8 items-center gap-0.5 border-t border-slate-200/50 bg-gradient-to-t from-white via-white/95 to-white/80 px-1.5 backdrop-blur-sm",
             "dark:border-border/50 dark:from-card dark:via-card/95 dark:to-card/80 max-sm:hidden"
           )}
           onClick={(e) => e.stopPropagation()}
@@ -404,7 +403,7 @@ export function ProjectCard({
         </div>
       )}
 
-      <CardContent className="flex flex-1 flex-col p-4 pb-3.5">
+      <CardContent className={cn("flex flex-1 flex-col p-4 pb-3.5", !isTemp && "sm:pb-11")}>
         <div className="flex min-h-0 flex-1 flex-col gap-0">
           <div className="flex items-start gap-3">
             <div
