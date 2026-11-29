@@ -33,6 +33,12 @@ import { cn, formatRelativeTime, getInitials, isWithinLast24h } from "@/lib/util
 
 type OrgHealth = "healthy" | "at-risk" | "critical";
 
+const ORG_HEALTH_TOPBAR: Record<OrgHealth, string> = {
+  healthy: "bg-[hsl(var(--success))]/70",
+  "at-risk": "bg-[hsl(var(--warning))]/70",
+  critical: "bg-destructive/70",
+};
+
 function orgHealthFromData(
   overdueCount: number,
   totalTasks: number,
@@ -288,6 +294,11 @@ export function WorkspaceCard({
         }
       }}
     >
+      <div
+        className={cn("absolute inset-x-0 top-0 z-10 h-[3px]", ORG_HEALTH_TOPBAR[orgHealth])}
+        aria-hidden
+      />
+
       {/* Quick actions */}
       <div
         className={cn(

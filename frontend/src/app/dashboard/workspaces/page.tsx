@@ -38,6 +38,10 @@ import {
   ImagePlus,
   Pencil,
   Shield,
+  Layers3,
+  FolderKanban,
+  Users,
+  CalendarClock,
 } from "lucide-react";
 import { OrganizationPreviewDrawer } from "@/components/organizations/organization-preview-drawer";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
@@ -57,6 +61,32 @@ const schema = z.object({
 
 type FormData = z.infer<typeof schema>;
 type FilterType = "all" | "active" | "archived";
+
+function StatChip({
+  icon: Icon,
+  label,
+  tone = "neutral",
+}: {
+  icon: React.ComponentType<{ className?: string }>;
+  label: string;
+  tone?: "neutral" | "violet" | "danger";
+}) {
+  return (
+    <span
+      className={cn(
+        "inline-flex h-7 items-center gap-1.5 rounded-lg border px-2.5 text-[12px] font-medium",
+        tone === "violet"
+          ? "border-violet-200/60 bg-violet-50/60 text-violet-700 dark:border-violet-500/25 dark:bg-violet-500/10 dark:text-violet-300"
+          : tone === "danger"
+            ? "border-red-200/60 bg-red-50/60 text-red-700/90 dark:border-red-500/25 dark:bg-red-500/10 dark:text-red-300/90"
+            : "border-slate-200/70 bg-slate-50/70 text-slate-600 dark:border-border/60 dark:bg-muted/25 dark:text-muted-foreground"
+      )}
+    >
+      <Icon className="h-3.5 w-3.5 shrink-0 opacity-70" />
+      <span className="tabular-nums">{label}</span>
+    </span>
+  );
+}
 
 export default function WorkspacesPage() {
   const router = useRouter();
@@ -262,6 +292,16 @@ export default function WorkspacesPage() {
   const totalCount = organizations.length;
   const activeCount = organizations.filter((o) => !o.isArchived).length;
   const archivedCount = organizations.filter((o) => o.isArchived).length;
+
+  const summaryStatsPending =
+    organizations.length > 0 &&
+    (projectsCountQueries.some((q) => q.isLoading) ||
+      memberCountQueries.some((q) => q.isLoading) ||
+      orgHealthQueries.some((q) => q.isLoading));
+  const totalProjects = projectsCountQueries.reduce((sum, q) => sum + (q.data ?? 0), 0);
+  const totalMembers = memberCountQueries.reduce((sum, q) => sum + (q.data ?? 0), 0);
+  const totalOverdue = orgHealthQueries.reduce((sum, q) => sum + (q.data?.overdueCount ?? 0), 0);
+
   const filteredOrgs =
     filter === "archived"
       ? organizations.filter((o) => o.isArchived)
@@ -302,11 +342,16 @@ export default function WorkspacesPage() {
     <div className="w-full space-y-8 animate-slide-up">
       {/* Page header */}
       <div className="flex flex-col gap-4 sm:flex-row sm:items-center sm:justify-between">
-        <div>
-          <h1 className="text-[2rem] font-semibold tracking-[-0.02em] text-slate-900 dark:text-foreground">Workspaces</h1>
-          <p className="mt-1.5 text-sm text-muted-foreground">
-            Select a workspace to work in, or create a new one.
-          </p>
+        <div className="flex items-center gap-3">
+          <span className="hidden h-11 w-11 shrink-0 items-center justify-center rounded-2xl bg-gradient-to-br from-violet-500/15 to-indigo-500/10 text-violet-600 ring-1 ring-violet-500/15 dark:text-violet-300 dark:ring-violet-500/20 sm:flex">
+            <Layers3 className="h-5 w-5" />
+          </span>
+          <div>
+            <h1 className="text-[2rem] font-semibold tracking-[-0.02em] text-slate-900 dark:text-foreground">Workspaces</h1>
+            <p className="mt-1.5 text-sm text-muted-foreground">
+              Select a workspace to work in, or create a new one.
+            </p>
+          </div>
         </div>
         <Button
           onClick={openCreateWorkspace}
@@ -322,6 +367,27 @@ export default function WorkspacesPage() {
 
       {/* Metrics bar + workspace card grid */}
       <div>
+        {organizations.length > 0 && (
+          <div className="mb-3 flex flex-wrap items-center gap-1.5">
+            {summaryStatsPending ? (
+              <span className="text-[13px] text-muted-foreground">Loading workspace overview…</span>
+            ) : (
+              <>
+                <StatChip
+                  icon={Layers3}
+                  label={`${activeCount} active workspace${activeCount === 1 ? "" : "s"}`}
+                />
+                <StatChip icon={FolderKanban} label={`${totalProjects} projects`} />
+                <StatChip icon={Users} label={`${totalMembers} members`} />
+                <StatChip
+                  icon={CalendarClock}
+                  label={`${totalOverdue} overdue`}
+                  tone={totalOverdue > 0 ? "danger" : "neutral"}
+                />
+              </>
+            )}
+          </div>
+        )}
         {organizations.length > 0 && (
           <WorkspaceFilterChips
             filter={filter}
