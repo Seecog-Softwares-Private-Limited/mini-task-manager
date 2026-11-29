@@ -288,11 +288,10 @@ export function WorkspaceCard({
         }
       }}
     >
-      {/* Hover quick actions */}
+      {/* Quick actions */}
       <div
         className={cn(
-          "absolute inset-x-0 bottom-0 z-10 flex items-center gap-0.5 border-t border-slate-200/60 bg-white/95 px-1.5 py-1 opacity-0 backdrop-blur-sm transition-all duration-200",
-          "group-hover/card:opacity-100 group-focus-within/card:opacity-100",
+          "absolute inset-x-0 bottom-0 z-10 flex items-center gap-0.5 border-t border-slate-200/60 bg-white/95 px-1.5 py-1 backdrop-blur-sm",
           "dark:border-border/50 dark:bg-card/95 max-sm:hidden"
         )}
         onClick={(e) => e.stopPropagation()}
@@ -359,7 +358,7 @@ export function WorkspaceCard({
         </DropdownMenu>
       </div>
 
-      <CardContent className="flex flex-1 flex-col p-5 pb-3 sm:group-hover/card:pb-10">
+      <CardContent className="flex flex-1 flex-col p-5 pb-3 sm:pb-10">
         <div className="flex items-start gap-3.5">
           <WorkspaceThumb workspace={org} size="card" active={isCurrent} />
 
