@@ -14,16 +14,16 @@ interface TenantGuardProps {
 export function TenantGuard({ children }: TenantGuardProps) {
   const pathname = usePathname();
   const router = useRouter();
-  const { orgId, ready } = useTenant();
+  const { orgId, ready, resolving } = useTenant();
 
   useEffect(() => {
-    if (!ready) return;
+    if (!ready || resolving) return;
     if (isTenantRequiredPath(pathname) && !orgId) {
       router.replace("/dashboard/workspaces?required=1");
     }
-  }, [ready, orgId, pathname, router]);
+  }, [ready, resolving, orgId, pathname, router]);
 
-  if (!ready) return null;
+  if (!ready || (resolving && isTenantRequiredPath(pathname) && !orgId)) return null;
   if (isTenantRequiredPath(pathname) && !orgId) {
     return (
       <div className="flex flex-col items-center justify-center py-12">
