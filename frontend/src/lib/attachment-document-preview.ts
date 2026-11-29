@@ -81,17 +81,10 @@ export async function renderDocumentPreview(
 
   if (isSpreadsheetPreviewable(mimeType, fileName)) {
     try {
-      const XLSX = await import("xlsx");
-      const arrayBuffer = await blob.arrayBuffer();
-      const workbook = XLSX.read(arrayBuffer, { type: "array" });
-      const sheetName = workbook.SheetNames[0];
-      if (!sheetName) {
+      const html = await renderSpreadsheetHtml(blob);
+      if (html === null) {
         return { kind: "unsupported", reason: "Spreadsheet is empty." };
       }
-      const html = XLSX.utils.sheet_to_html(workbook.Sheets[sheetName], {
-        id: "attachment-preview-sheet",
-        editable: false,
-      });
       const sanitized = DOMPurify.sanitize(html, SPREADSHEET_PURIFY);
       if (!sanitized.trim()) {
         return { kind: "unsupported", reason: "Spreadsheet appears to be empty." };
@@ -120,6 +113,48 @@ export async function renderDocumentPreview(
   }
 
   return { kind: "unsupported", reason: "Preview is not available for this file type." };
+}
+
+/** Renders a single cell value to display text. ExcelJS cell.value can be a
+ * primitive, a Date, a formula result, rich text runs, a hyperlink, or an error. */
+function formatCellValue(value: unknown): string {
+  if (value == null) return "";
+  if (value instanceof Date) return value.toLocaleDateString();
+  if (typeof value === "object") {
+    const v = value as Record<string, unknown>;
+    if (Array.isArray(v.richText)) {
+      return (v.richText as Array<{ text?: string }>).map((run) => run.text ?? "").join("");
+    }
+    if ("text" in v) return String(v.text);
+    if ("result" in v) return formatCellValue(v.result);
+    if ("error" in v) return String(v.error);
+    return "";
+  }
+  return String(value);
+}
+
+async function renderSpreadsheetHtml(blob: Blob): Promise<string | null> {
+  const ExcelJS = await import("exceljs");
+  const workbook = new ExcelJS.Workbook();
+  const arrayBuffer = await blob.arrayBuffer();
+  // Only reads modern OOXML (.xlsx/.xlsm) — legacy binary .xls and
+  // OpenDocument .ods throw here and fall through to "Could not read" above,
+  // same as the backend preview (office-document-preview.util.ts).
+  await workbook.xlsx.load(arrayBuffer);
+  const worksheet = workbook.worksheets[0];
+  if (!worksheet || worksheet.rowCount === 0) return null;
+
+  const rowsHtml: string[] = [];
+  worksheet.eachRow((row) => {
+    const cellsHtml: string[] = [];
+    row.eachCell({ includeEmpty: true }, (cell) => {
+      cellsHtml.push(`<td>${escapeHtml(formatCellValue(cell.value))}</td>`);
+    });
+    rowsHtml.push(`<tr>${cellsHtml.join("")}</tr>`);
+  });
+  if (!rowsHtml.length) return null;
+
+  return `<table id="attachment-preview-sheet" class="w-full border-collapse text-sm"><tbody>${rowsHtml.join("")}</tbody></table>`;
 }
 
 function escapeHtml(value: string): string {
