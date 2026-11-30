@@ -1,6 +1,6 @@
 import { buttonVariants } from "@/components/ui/button";
 
-/** The waiting spinner, or what went wrong, while signing in with Corporate360. */
+/** The waiting spinner, or what went wrong, while signing in with Work360 Hub. */
 export function SsoMessage({ error, waiting, backUrl }: { error: string | null; waiting: string; backUrl?: string | null }) {
   if (error) {
     return (
@@ -10,7 +10,7 @@ export function SsoMessage({ error, waiting, backUrl }: { error: string | null; 
           <p className="mt-2 text-sm text-muted-foreground">{error}</p>
           {backUrl && (
             <a href={backUrl} className={buttonVariants({ className: "mt-5 w-full" })}>
-              Back to Corporate360
+              Back to Work360 Hub
             </a>
           )}
           <a href="/login" className="mt-4 inline-block text-primary hover:underline">

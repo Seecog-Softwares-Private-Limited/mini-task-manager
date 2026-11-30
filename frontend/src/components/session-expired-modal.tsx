@@ -22,7 +22,7 @@ export function SessionExpiredModal() {
         pathname === "/forgot-password" ||
         pathname === "/reset-password" ||
         pathname.startsWith("/invite") ||
-        // Signing in with Corporate360: no session yet, so requests made meanwhile are expected to fail.
+        // Signing in with Work360 Hub: no session yet, so requests made meanwhile are expected to fail.
         pathname.startsWith("/sso/");
       if (!isPublicRoute) {
         setOpen(true);

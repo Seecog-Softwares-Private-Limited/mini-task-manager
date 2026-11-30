@@ -1,6 +1,6 @@
 "use client";
 
-// Corporate360 sends the browser back here with a code; the API trades it for an OpsPick sign-in (lib/c360.ts).
+// Work360 Hub sends the browser back here with a code; the API trades it for an OpsPick sign-in (lib/c360.ts).
 // The first time a company's owner comes, they may be asked to connect a workspace they already run here.
 import { Suspense, useCallback, useEffect, useRef, useState } from "react";
 import { useRouter, useSearchParams } from "next/navigation";

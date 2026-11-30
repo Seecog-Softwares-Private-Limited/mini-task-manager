@@ -24,7 +24,7 @@ import {
   Sparkles, Clock, ReceiptText,
 } from "lucide-react";
 
-/** A workspace billed on Corporate360: its plan, seats and invoices are managed there, with Seecog's other apps. */
+/** A workspace billed on Work360 Hub: its plan, seats and invoices are managed there, with Seecog's other apps. */
 function Corporate360Billing({
   subscription,
   usage,

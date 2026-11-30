@@ -21,17 +21,17 @@ export function ConnectChoice({ choice, backUrl, busy, onConnect, onCreateNew }:
   return (
     <div className="flex min-h-screen items-center justify-center p-4">
       <div className="glass-card w-full max-w-md p-8">
-        <h1 className="text-xl font-bold">Connect to Corporate360</h1>
+        <h1 className="text-xl font-bold">Connect to Work360 Hub</h1>
         {single ? (
           <p className="mt-2 text-sm text-muted-foreground">
             You manage <strong className="text-foreground">{choice.candidates[0].name}</strong> on OpsPick. Connect it to{" "}
-            <strong className="text-foreground">{company}</strong> on Corporate360, so your team opens it from there?
+            <strong className="text-foreground">{company}</strong> on Work360 Hub, so your team opens it from there?
           </p>
         ) : (
           <>
             <p className="mt-2 text-sm text-muted-foreground">
               You manage more than one workspace on OpsPick. Which one should your team open from{" "}
-              <strong className="text-foreground">{company}</strong> on Corporate360?
+              <strong className="text-foreground">{company}</strong> on Work360 Hub?
             </p>
             <fieldset className="mt-4 space-y-2">
               <legend className="sr-only">Workspace on OpsPick</legend>
@@ -69,7 +69,7 @@ export function ConnectChoice({ choice, backUrl, busy, onConnect, onCreateNew }:
         </Button>
         {backUrl && (
           <a href={backUrl} className={buttonVariants({ variant: "link", className: "mt-2 w-full" })}>
-            Not now, back to Corporate360
+            Not now, back to Work360 Hub
           </a>
         )}
       </div>

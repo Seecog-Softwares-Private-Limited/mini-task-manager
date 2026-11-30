@@ -511,7 +511,7 @@ export interface Subscription {
   seatCount?: number | null;
   daysRemaining?: number;
   isTrialExpired?: boolean;
-  /** Set when the workspace is billed on Corporate360: its plan is changed there. */
+  /** Set when the workspace is billed on Work360 Hub: its plan is changed there. */
   managedBy?: { name: string; url: string | null };
 }
 
@@ -549,7 +549,7 @@ export interface UsageData {
   isTrial: boolean;
   trialEndsAt: string | null;
   isTrialExpired: boolean;
-  /** Set when the workspace is billed on Corporate360: its plan is changed there. */
+  /** Set when the workspace is billed on Work360 Hub: its plan is changed there. */
   managedBy?: { name: string; url: string | null };
 }
 

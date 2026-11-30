@@ -1,6 +1,6 @@
-// Sign in with Corporate360 (Seecog's account hub). Corporate360's dashboard opens /sso/c360/start for a company.
+// Sign in with Work360 Hub (Seecog's account hub). Work360 Hub's dashboard opens /sso/c360/start for a company.
 // This tab starts a code flow with PKCE: state, nonce and verifier stay in this tab's sessionStorage, so the answer
-// can only be used in the tab that asked. Corporate360 sends the browser back to /sso/c360/callback with a code,
+// can only be used in the tab that asked. Work360 Hub sends the browser back to /sso/c360/callback with a code,
 // which the API trades for its own sign-in (POST /auth/c360). No token ever travels in a page address.
 // The first time a company's owner opens OpsPick, the API may ask first whether to connect a workspace they already
 // run here (needsChoice); the callback page asks them and sends the answer (POST /auth/c360/choose).
@@ -24,7 +24,7 @@ function base64url(bytes: Uint8Array) {
 const callbackUrl = () => `${window.location.origin}/sso/c360/callback`;
 
 /**
- * The page asked for, as a path inside this app's dashboard: only the path of the address is used (Corporate360
+ * The page asked for, as a path inside this app's dashboard: only the path of the address is used (Work360 Hub
  * names OpsPick by its public address), so it can never lead to another site.
  */
 export function safePath(target: string | null): string {
@@ -38,12 +38,12 @@ export function safePath(target: string | null): string {
   }
 }
 
-/** Where to send the browser to sign in with Corporate360, or an error message. */
+/** Where to send the browser to sign in with Work360 Hub, or an error message. */
 export async function startC360(params: URLSearchParams): Promise<{ url?: string; error?: string }> {
   const res = await fetch(`${config.apiBaseUrl}/auth/c360/options`);
   const options = (await res.json().catch(() => ({}))) as Options;
-  if (!res.ok || !options.enabled || !options.issuer || !options.clientId) return { error: "Corporate360 sign-in is not set up for OpsPick yet." };
-  // Third-party initiated login: only ever start a sign-in with our own Corporate360.
+  if (!res.ok || !options.enabled || !options.issuer || !options.clientId) return { error: "Work360 Hub sign-in is not set up for OpsPick yet." };
+  // Third-party initiated login: only ever start a sign-in with our own Work360 Hub.
   const iss = params.get("iss");
   if (iss && iss.replace(/\/$/, "") !== options.issuer) return { error: "Unknown sign-in service." };
 
@@ -83,7 +83,7 @@ export type C360Choice = {
 };
 export type C360Failure = { error: string; cancelled?: boolean; companyId?: string };
 
-/** The company's Corporate360 dashboard (or Corporate360 itself), for "back to Corporate360". */
+/** The company's Work360 Hub dashboard (or Work360 Hub itself), for "back to Work360 Hub". */
 export async function corporate360Url(companyId?: string | null): Promise<string | null> {
   try {
     const res = await fetch(`${config.apiBaseUrl}/auth/c360/options`);
@@ -110,7 +110,7 @@ export async function finishC360(params: URLSearchParams): Promise<C360SignIn | 
   const companyId = saved.company || undefined;
   if (!code) return { error: "Sign-in was cancelled.", cancelled: true, companyId };
   if (!saved.state || saved.state !== params.get("state") || !saved.verifier || !saved.nonce) {
-    return { error: "Sign-in expired. Open OpsPick again from your Corporate360 dashboard.", companyId };
+    return { error: "Sign-in expired. Open OpsPick again from your Work360 Hub dashboard.", companyId };
   }
   const res = await fetch(`${config.apiBaseUrl}/auth/c360`, {
     method: "POST",
@@ -126,7 +126,7 @@ export async function finishC360(params: URLSearchParams): Promise<C360SignIn | 
     return { needsChoice: true, choiceToken: body.choiceToken, company: body.company, candidates: body.candidates, path: saved.path ?? "" };
   }
   if (!res.ok || !body.accessToken || !body.organizationId) {
-    return { error: messageOf(body) || "Corporate360 did not confirm your sign-in. Open OpsPick again from your dashboard.", companyId };
+    return { error: messageOf(body) || "Work360 Hub did not confirm your sign-in. Open OpsPick again from your dashboard.", companyId };
   }
   return { accessToken: body.accessToken, organizationId: body.organizationId, path: saved.path ?? "" };
 }
@@ -143,7 +143,7 @@ export async function chooseC360(
   });
   const body = (await res.json().catch(() => ({}))) as { accessToken?: string; organizationId?: string; message?: string | string[] };
   if (!res.ok || !body.accessToken || !body.organizationId) {
-    return { error: messageOf(body) || "OpsPick could not finish setting up. Open it again from Corporate360.", companyId: choice.company.id };
+    return { error: messageOf(body) || "OpsPick could not finish setting up. Open it again from Work360 Hub.", companyId: choice.company.id };
   }
   return { accessToken: body.accessToken, organizationId: body.organizationId, path: choice.path };
 }

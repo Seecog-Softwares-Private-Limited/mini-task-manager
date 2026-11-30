@@ -1,6 +1,6 @@
 "use client";
 
-// Corporate360's dashboard opens this page to sign someone in to OpsPick for a company (lib/c360.ts).
+// Work360 Hub's dashboard opens this page to sign someone in to OpsPick for a company (lib/c360.ts).
 import { Suspense, useEffect, useRef, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import { startC360 } from "@/lib/c360";
@@ -19,12 +19,12 @@ function Start() {
       .catch(() => setError("Could not reach OpsPick. Try again."));
   }, [params]);
 
-  return <SsoMessage error={error} waiting="Opening Corporate360…" />;
+  return <SsoMessage error={error} waiting="Opening Work360 Hub…" />;
 }
 
 export default function C360StartPage() {
   return (
-    <Suspense fallback={<SsoMessage error={null} waiting="Opening Corporate360…" />}>
+    <Suspense fallback={<SsoMessage error={null} waiting="Opening Work360 Hub…" />}>
       <Start />
     </Suspense>
   );

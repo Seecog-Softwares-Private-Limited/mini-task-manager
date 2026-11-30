@@ -15,7 +15,7 @@ export function useWorkspacePlan() {
       const userPlan = await fetchUserPlanUsage();
       if (!orgId) return userPlan;
       const orgUsage = await fetchUsageByOrg(orgId);
-      // A workspace billed on Corporate360 shows its own plan there, named as OpsPick names org plans
+      // A workspace billed on Work360 Hub shows its own plan there, named as OpsPick names org plans
       // (Starter → Silver, Pro → Gold), not the signed-in person's plan.
       const c360Plan: CurrentPlanResponse["plan"] | null = orgUsage.managedBy
         ? orgUsage.subscriptionStatus === "EXPIRED"
