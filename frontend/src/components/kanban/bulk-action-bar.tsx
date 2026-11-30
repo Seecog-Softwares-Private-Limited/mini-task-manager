@@ -43,7 +43,7 @@ export function BulkActionBar({
     <div
       className={cn(
         "fixed bottom-6 left-1/2 -translate-x-1/2 z-50",
-        "flex items-center gap-3 rounded-2xl border bg-card/95 backdrop-blur-md px-5 py-3 shadow-xl",
+        "flex items-center gap-3 rounded-2xl border bg-card px-5 py-3 shadow-xl",
         "animate-in fade-in slide-in-from-bottom-4 duration-300",
         className
       )}

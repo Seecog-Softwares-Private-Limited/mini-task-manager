@@ -9,12 +9,16 @@ import {
   DropdownMenuSeparator,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { CalendarDays, Clock, X } from "lucide-react";
+import { CalendarDays, ChevronDown, Clock, X } from "lucide-react";
 import { isSubtaskOverdue } from "@/lib/subtask-due-date";
 import { cn } from "@/lib/utils";
 
 /** Above create-task modal overlay (z-[100]). */
 const DROPDOWN_Z = "z-[110]";
+
+/** Matches the Status/Priority "field" variant shell (see subtask-status-selector.tsx). */
+const PANEL_SHELL =
+  "h-11 w-full justify-between rounded-xl border-0 bg-white/85 px-4 text-sm font-semibold tracking-tight text-foreground shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] transition-[background-color,box-shadow] hover:bg-white hover:!text-foreground hover:shadow-[inset_0_0_0_1px_rgba(15,23,42,0.12),0_4px_12px_-6px_rgba(15,23,42,0.12)] data-[state=open]:!text-foreground focus-visible:!text-foreground dark:bg-white/[0.06] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)] dark:hover:bg-white/[0.1] dark:hover:!text-foreground dark:data-[state=open]:!text-foreground";
 
 interface SubtaskDueDatePickerProps {
   value?: string;
@@ -23,8 +27,8 @@ interface SubtaskDueDatePickerProps {
   onChange: (date?: string, dueTime?: string) => void;
   disabled?: boolean;
   completed?: boolean;
-  /** `row` for compact checklist rows; `field` for expanded subtask editor. */
-  variant?: "row" | "field";
+  /** `row` for compact checklist rows; `field` for the inline composer; `panel` for the expanded subtask editor. */
+  variant?: "row" | "field" | "panel";
 }
 
 function parseDueDateLocal(value?: string): Date | null {
@@ -65,10 +69,10 @@ function formatTimeLabel(value?: string): string {
 function formatDateLabel(
   value?: string,
   dueTime?: string,
-  variant: "row" | "field" = "field"
+  variant: "row" | "field" | "panel" = "field"
 ): string {
   const date = parseDueDateLocal(value);
-  if (!date) return variant === "row" ? "" : "Due";
+  if (!date) return variant === "row" ? "" : variant === "panel" ? "Select a date" : "Due";
   const datePart = date.toLocaleDateString(undefined, { month: "short", day: "numeric" });
   const timePart = formatTimeLabel(dueTime);
   return timePart ? `${datePart} · ${timePart}` : datePart;
@@ -92,7 +96,7 @@ export function SubtaskDueDatePicker({
       <DropdownMenuTrigger asChild>
         <Button
           type="button"
-          variant="ghost"
+          variant={variant === "panel" ? "outline" : "ghost"}
           disabled={disabled}
           className={cn(
             variant === "row"
@@ -104,23 +108,37 @@ export function SubtaskDueDatePicker({
                       : "border border-rose-200 bg-rose-50 text-rose-600 hover:bg-rose-100 dark:border-rose-500/35 dark:bg-rose-500/10 dark:text-rose-400"
                     : "border border-border/60 bg-background text-muted-foreground hover:bg-muted/30"
                 )
-              : cn(
-                  "h-8 max-w-[11rem] rounded-full px-3 text-[11px] font-semibold shadow-sm ring-1 ring-border/25 transition-[background-color,box-shadow] hover:ring-border/40",
-                  value
-                    ? "bg-background/90 text-foreground"
-                    : "bg-muted/35 text-muted-foreground ring-dashed ring-muted-foreground/30",
-                  overdue && "bg-destructive/10 text-destructive ring-destructive/30"
-                )
+              : variant === "panel"
+                ? cn(PANEL_SHELL, overdue && "text-destructive")
+                : cn(
+                    "h-8 max-w-[11rem] rounded-full px-3 text-[11px] font-semibold shadow-sm ring-1 ring-border/25 transition-[background-color,box-shadow] hover:ring-border/40",
+                    value
+                      ? "bg-background/90 text-foreground"
+                      : "bg-muted/35 text-muted-foreground ring-dashed ring-muted-foreground/30",
+                    overdue && "bg-destructive/10 text-destructive ring-destructive/30"
+                  )
           )}
           aria-label={value ? `Due ${dateLabel}` : "Set due date"}
           title={value ? `Due ${dateLabel}` : "Set due date"}
           onClick={(e) => e.stopPropagation()}
           onPointerDown={(e) => e.stopPropagation()}
         >
-          <CalendarDays className="h-3.5 w-3.5 shrink-0" />
-          {variant === "field" && dateLabel ? (
-            <span className="ml-1 truncate">{dateLabel}</span>
-          ) : null}
+          {variant === "panel" ? (
+            <>
+              <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                <span className={cn("truncate", !value && "text-muted-foreground")}>{dateLabel}</span>
+              </span>
+              <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+            </>
+          ) : (
+            <>
+              <CalendarDays className="h-3.5 w-3.5 shrink-0" />
+              {variant === "field" && dateLabel ? (
+                <span className="ml-1 truncate">{dateLabel}</span>
+              ) : null}
+            </>
+          )}
         </Button>
       </DropdownMenuTrigger>
       <DropdownMenuContent

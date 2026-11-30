@@ -135,7 +135,7 @@ export function ProjectCreateEditModal({
   return (
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
-        overlayClassName="bg-black/35 backdrop-blur-[2px]"
+        overlayClassName="bg-black/45"
         className="flex max-h-[min(88vh,760px)] max-w-3xl flex-col gap-0 overflow-hidden p-0 sm:max-w-3xl"
         data-cy={isEdit ? "edit-project-form" : "create-project-form"}
       >

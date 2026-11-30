@@ -339,7 +339,7 @@ export function OrganizationPreviewDrawer({
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
-        overlayClassName="bg-black/35 backdrop-blur-[2px]"
+        overlayClassName="bg-black/45"
         className="flex w-full flex-col gap-0 overflow-hidden p-0 sm:max-w-lg"
       >
         <Tabs value={activeTab} onValueChange={setActiveTab} className="flex min-h-0 flex-1 flex-col">

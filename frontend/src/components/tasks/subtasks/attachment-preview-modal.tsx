@@ -310,7 +310,7 @@ export function AttachmentPreviewModal({ target, onClose }: AttachmentPreviewMod
         <Dialog.Overlay
           className={cn(
             PREVIEW_Z,
-            "fixed inset-0 bg-black/85 backdrop-blur-sm",
+            "fixed inset-0 bg-black/85",
             "data-[state=open]:animate-in data-[state=closed]:animate-out data-[state=closed]:fade-out-0 data-[state=open]:fade-in-0"
           )}
         />

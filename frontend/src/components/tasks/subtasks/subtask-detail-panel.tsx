@@ -484,68 +484,91 @@ export function SubtaskDetailPanel({
         disabled={attachmentsManageDisabled}
       />
 
-      <div className="flex flex-wrap items-center gap-2">
-        <div className="flex min-w-0 flex-1 flex-wrap items-center gap-2">
-          <div className="min-w-[160px] flex-1">
-            <SubtaskStatusSelector
-              value={resolveSubtaskStatus(draft)}
-              completed={draft.completed}
-              onChange={handleStatusChange}
-              disabled={fieldsDisabled}
-              variant="field"
-            />
-          </div>
-          <div className="min-w-[160px] flex-1">
-            <SubtaskPrioritySelector
-              value={resolveSubtaskPriority(draft.priority)}
-              onChange={(priority: SubtaskPriority) => update("priority", priority)}
-              disabled={fieldsDisabled}
-              variant="field"
-            />
-          </div>
+      <div className="grid grid-cols-1 gap-2.5 sm:grid-cols-2">
+        <div className="space-y-1">
+          <Label className="block text-xs font-medium text-muted-foreground">Status</Label>
+          <SubtaskStatusSelector
+            value={resolveSubtaskStatus(draft)}
+            completed={draft.completed}
+            onChange={handleStatusChange}
+            disabled={fieldsDisabled}
+            variant="field"
+          />
         </div>
-        <SubtaskDueDatePicker
-          value={draft.dueDate}
-          dueTime={draft.dueTime}
-          completed={draft.completed}
-          onChange={(dueDate, nextDueTime) => {
-            setDraft((prev) => {
-              const next = {
-                ...prev,
-                dueDate,
-                dueTime: nextDueTime,
-                ...(nextDueTime
-                  ? {}
-                  : { notifyMinutesBefore: undefined }),
-              };
-              onDraftChange?.(next);
-              return next;
-            });
-          }}
-          disabled={fieldsDisabled}
-        />
-        {!dailyRunMode && (!draft.dueDate || !draft.dueTime) && !readOnly && (
-          <p className="flex items-center gap-1 text-[11px] font-semibold text-red-500">
-            <span aria-hidden>⚠</span>
-            Due date and time are required
-          </p>
-        )}
+        <div className="space-y-1">
+          <Label className="block text-xs font-medium text-muted-foreground">Priority</Label>
+          <SubtaskPrioritySelector
+            value={resolveSubtaskPriority(draft.priority)}
+            onChange={(priority: SubtaskPriority) => update("priority", priority)}
+            disabled={fieldsDisabled}
+            variant="field"
+          />
+        </div>
+        <div className="space-y-1">
+          <Label className="block text-xs font-medium text-muted-foreground">Due date</Label>
+          <SubtaskDueDatePicker
+            value={draft.dueDate}
+            dueTime={draft.dueTime}
+            completed={draft.completed}
+            variant="panel"
+            onChange={(dueDate, nextDueTime) => {
+              setDraft((prev) => {
+                const next = {
+                  ...prev,
+                  dueDate,
+                  dueTime: nextDueTime,
+                  ...(nextDueTime
+                    ? {}
+                    : { notifyMinutesBefore: undefined }),
+                };
+                onDraftChange?.(next);
+                return next;
+              });
+            }}
+            disabled={fieldsDisabled}
+          />
+          {!dailyRunMode && (!draft.dueDate || !draft.dueTime) && !readOnly && (
+            <p className="text-[11px] font-medium text-amber-700/90 dark:text-amber-400">
+              Due date and time are required
+            </p>
+          )}
+        </div>
+        <div className="space-y-1">
+          <Label className="block text-xs font-medium text-muted-foreground">Assignee</Label>
+          <SubtaskAssigneeSelector
+            projectId={projectId}
+            organizationId={organizationId}
+            prefetchedOrgMembers={prefetchedOrgMembers}
+            knownMembers={knownMembers}
+            taskAssigneesOnly={taskAssigneesOnly}
+            value={getSubtaskAssigneeIds(draft)}
+            onChange={(assigneeIds) =>
+              setDraft((prev) => {
+                const next = withSubtaskAssignees(prev, assigneeIds);
+                onDraftChange?.(next);
+                return next;
+              })
+            }
+            disabled={fieldsDisabled}
+            variant="panel"
+          />
+        </div>
         {draft.dueTime ? (
-          <div className="w-full min-w-[180px] flex-1 sm:max-w-[240px]">
-            <label className="mb-1 block text-[11px] font-medium text-muted-foreground">
+          <div className="space-y-1 sm:col-span-2">
+            <Label className="block text-xs font-medium text-muted-foreground">
               Notify checklist members
-            </label>
+            </Label>
             <DropdownMenu modal={false}>
               <DropdownMenuTrigger asChild>
                 <Button
                   type="button"
                   variant="outline"
                   disabled={fieldsDisabled}
-                  className={cn(FIELD_SHELL, "h-9 px-3 text-xs")}
+                  className={FIELD_SHELL}
                   aria-label="Notify checklist members"
                 >
-                  <span className="flex min-w-0 flex-1 items-center gap-2">
-                    <Bell className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                  <span className="flex min-w-0 flex-1 items-center gap-2.5">
+                    <Bell className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
                     <span className="truncate">
                       {NOTIFY_OPTIONS.find(
                         (o) =>
@@ -556,7 +579,7 @@ export function SubtaskDetailPanel({
                       )?.label ?? "Off"}
                     </span>
                   </span>
-                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -591,22 +614,6 @@ export function SubtaskDetailPanel({
             </DropdownMenu>
           </div>
         ) : null}
-        <SubtaskAssigneeSelector
-          projectId={projectId}
-          organizationId={organizationId}
-          prefetchedOrgMembers={prefetchedOrgMembers}
-          knownMembers={knownMembers}
-          taskAssigneesOnly={taskAssigneesOnly}
-          value={getSubtaskAssigneeIds(draft)}
-          onChange={(assigneeIds) =>
-            setDraft((prev) => {
-              const next = withSubtaskAssignees(prev, assigneeIds);
-              onDraftChange?.(next);
-              return next;
-            })
-          }
-          disabled={fieldsDisabled}
-        />
       </div>
 
       <button

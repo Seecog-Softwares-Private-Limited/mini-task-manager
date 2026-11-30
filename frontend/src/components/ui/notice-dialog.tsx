@@ -37,7 +37,7 @@ export function NoticeDialog({
       <DialogContent
         showClose
         className={cn("gap-0 overflow-hidden p-0 sm:max-w-[425px]", className)}
-        overlayClassName="bg-slate-900/55 backdrop-blur-sm"
+        overlayClassName="bg-slate-900/65"
         aria-labelledby="notice-dialog-title"
         aria-describedby={description ? "notice-dialog-desc" : undefined}
       >

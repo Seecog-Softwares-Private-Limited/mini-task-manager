@@ -17,7 +17,7 @@ import {
 } from "@/components/ui/dropdown-menu";
 import { DropdownScrollList } from "@/components/ui/dropdown-scroll-list";
 import { AssigneeBulkActions } from "@/components/tasks/assignee-bulk-actions";
-import { Check, Loader2, Search, UserRound, UserRoundPlus } from "lucide-react";
+import { Check, ChevronDown, Loader2, Search, UserRound, UserRoundPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
 import type { OrgMember } from "@/types/api";
 import {
@@ -27,6 +27,10 @@ import {
 } from "@/lib/task-assignees";
 
 const DROPDOWN_Z = "z-[110]";
+
+/** Matches the Status/Priority "field" variant shell (see subtask-status-selector.tsx). */
+const PANEL_SHELL =
+  "h-11 w-full justify-between rounded-xl border-0 bg-white/85 px-4 text-sm font-semibold tracking-tight text-foreground shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] transition-[background-color,box-shadow] hover:bg-white hover:!text-foreground hover:shadow-[inset_0_0_0_1px_rgba(15,23,42,0.12),0_4px_12px_-6px_rgba(15,23,42,0.12)] data-[state=open]:!text-foreground focus-visible:!text-foreground dark:bg-white/[0.06] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)] dark:hover:bg-white/[0.1] dark:hover:!text-foreground dark:data-[state=open]:!text-foreground";
 
 type MemberOption = {
   id: string;
@@ -47,6 +51,8 @@ interface SubtaskAssigneeSelectorProps {
   knownMembers?: MemberOption[];
   /** When true, only parent task assignees appear in the dropdown. */
   taskAssigneesOnly?: boolean;
+  /** `icon` for compact rows/composers; `panel` for the expanded subtask editor. */
+  variant?: "icon" | "panel";
 }
 
 function mergeMemberOptions(
@@ -92,6 +98,7 @@ export function SubtaskAssigneeSelector({
   disabled,
   knownMembers = [],
   taskAssigneesOnly = false,
+  variant = "icon",
 }: SubtaskAssigneeSelectorProps) {
   const { orgId: tenantOrgId } = useTenant();
   const orgId = organizationId ?? tenantOrgId ?? "";
@@ -171,55 +178,100 @@ export function SubtaskAssigneeSelector({
   return (
     <DropdownMenu open={open} onOpenChange={setOpen} modal={false}>
       <DropdownMenuTrigger asChild>
-        <Button
-          type="button"
-          variant="ghost"
-          size="icon"
-          disabled={disabled}
-          className="h-7 w-7 shrink-0 rounded-full p-0"
-          aria-label={
-            selected.length === 1
-              ? `Assignee ${selected[0].name}`
-              : selected.length > 1
-                ? `${selected.length} assignees`
-                : selectedIds.length
-                  ? "Assigned members"
+        {variant === "panel" ? (
+          <Button
+            type="button"
+            variant="outline"
+            disabled={disabled}
+            className={PANEL_SHELL}
+            aria-label={
+              selected.length === 1
+                ? `Assignee ${selected[0].name}`
+                : selected.length > 1
+                  ? `${selected.length} assignees`
                   : "Assign subtask"
-          }
-        >
-          {selected.length === 1 ? (
-            <UserAvatar
-              userId={selected[0].id}
-              name={selected[0].name}
-              avatarUrl={selected[0].avatarUrl}
-              className="h-7 w-7 ring-1 ring-border/60"
-              fallbackClassName="bg-muted text-[10px] font-semibold text-foreground"
-            />
-          ) : selected.length > 1 ? (
-            <div className="flex h-7 w-7 items-center justify-center">
-              <div className="flex -space-x-1.5">
-                {selected.slice(0, 2).map((member) => (
-                  <UserAvatar
-                    key={member.id}
-                    userId={member.id}
-                    name={member.name}
-                    avatarUrl={member.avatarUrl}
-                    className="h-5 w-5 border border-background ring-1 ring-border/50"
-                    fallbackClassName="text-[8px]"
-                  />
-                ))}
+            }
+          >
+            <span className="flex min-w-0 flex-1 items-center gap-2.5">
+              {selected.length > 0 ? (
+                <div className="flex shrink-0 -space-x-1.5">
+                  {selected.slice(0, 3).map((member) => (
+                    <UserAvatar
+                      key={member.id}
+                      userId={member.id}
+                      name={member.name}
+                      avatarUrl={member.avatarUrl}
+                      className="h-6 w-6 border-2 border-background"
+                      fallbackClassName="text-[9px]"
+                    />
+                  ))}
+                </div>
+              ) : (
+                <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-muted-foreground/40 bg-muted/40">
+                  <UserRoundPlus className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                </span>
+              )}
+              <span className={cn("truncate", selected.length === 0 && "text-muted-foreground")}>
+                {selected.length === 0
+                  ? "Unassigned"
+                  : selected.length === 1
+                    ? selected[0].name
+                    : `${selected.length} assigned`}
+              </span>
+            </span>
+            <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />
+          </Button>
+        ) : (
+          <Button
+            type="button"
+            variant="ghost"
+            size="icon"
+            disabled={disabled}
+            className="h-7 w-7 shrink-0 rounded-full p-0"
+            aria-label={
+              selected.length === 1
+                ? `Assignee ${selected[0].name}`
+                : selected.length > 1
+                  ? `${selected.length} assignees`
+                  : selectedIds.length
+                    ? "Assigned members"
+                    : "Assign subtask"
+            }
+          >
+            {selected.length === 1 ? (
+              <UserAvatar
+                userId={selected[0].id}
+                name={selected[0].name}
+                avatarUrl={selected[0].avatarUrl}
+                className="h-7 w-7 ring-1 ring-border/60"
+                fallbackClassName="bg-muted text-[10px] font-semibold text-foreground"
+              />
+            ) : selected.length > 1 ? (
+              <div className="flex h-7 w-7 items-center justify-center">
+                <div className="flex -space-x-1.5">
+                  {selected.slice(0, 2).map((member) => (
+                    <UserAvatar
+                      key={member.id}
+                      userId={member.id}
+                      name={member.name}
+                      avatarUrl={member.avatarUrl}
+                      className="h-5 w-5 border border-background ring-1 ring-border/50"
+                      fallbackClassName="text-[8px]"
+                    />
+                  ))}
+                </div>
               </div>
-            </div>
-          ) : selectedIds.length > 0 ? (
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-border/40 bg-muted/40">
-              <UserRound className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
-            </span>
-          ) : (
-            <span className="flex h-7 w-7 items-center justify-center rounded-full border border-dashed border-foreground/35 bg-muted/50">
-              <UserRoundPlus className="h-3.5 w-3.5 text-foreground/75" aria-hidden />
-            </span>
-          )}
-        </Button>
+            ) : selectedIds.length > 0 ? (
+              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-border/40 bg-muted/40">
+                <UserRound className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+              </span>
+            ) : (
+              <span className="flex h-7 w-7 items-center justify-center rounded-full border border-dashed border-foreground/35 bg-muted/50">
+                <UserRoundPlus className="h-3.5 w-3.5 text-foreground/75" aria-hidden />
+              </span>
+            )}
+          </Button>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent
         align="end"

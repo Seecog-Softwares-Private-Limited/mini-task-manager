@@ -93,7 +93,7 @@ export function ConfirmDialog({
           className
         )}
         overlayClassName={cn(
-          resolvedIcon ? "bg-slate-900/55 backdrop-blur-sm" : undefined,
+          resolvedIcon ? "bg-slate-900/65" : undefined,
           elevated && "z-[120]"
         )}
         aria-labelledby={showHeaderText ? "confirm-dialog-title" : undefined}

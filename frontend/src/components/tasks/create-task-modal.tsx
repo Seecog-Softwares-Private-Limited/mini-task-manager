@@ -408,7 +408,7 @@ export function CreateTaskModal({
       <SheetContent
         side="right"
         showClose={false}
-        overlayClassName="bg-black/28 backdrop-blur-[1px]"
+        overlayClassName="bg-black/35"
         className="flex w-full flex-col gap-0 overflow-hidden border-l border-border/50 p-0 shadow-premium-lg duration-200 sm:max-w-[520px]"
         data-cy="create-task-modal"
         onOpenAutoFocus={(e) => {
@@ -416,7 +416,7 @@ export function CreateTaskModal({
           closeRef.current?.focus();
         }}
       >
-        <SheetHeader className="sticky top-0 z-10 shrink-0 space-y-0 border-b border-border/50 bg-card/95 px-6 py-3.5 text-left backdrop-blur-sm">
+        <SheetHeader className="sticky top-0 z-10 shrink-0 space-y-0 border-b border-border/50 bg-card px-6 py-3.5 text-left">
           <div className="flex items-start justify-between gap-3">
             <div className="min-w-0 flex-1 space-y-1">
               <SheetTitle id="create-task-title" className="text-base font-semibold tracking-tight">
@@ -1090,7 +1090,7 @@ export function CreateTaskModal({
             )}
           </div>
 
-          <div className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border/50 bg-card/95 px-6 py-3 backdrop-blur-sm">
+          <div className="sticky bottom-0 z-10 flex shrink-0 flex-wrap items-center justify-between gap-3 border-t border-border/50 bg-card px-6 py-3">
             {showRecurrence ? (
               <p className="flex min-w-0 flex-1 items-center gap-1.5 text-[11px] font-medium text-muted-foreground/90">
                 <Repeat className="h-3.5 w-3.5 shrink-0 text-violet-500" />
