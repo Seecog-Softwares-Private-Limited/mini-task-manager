@@ -145,6 +145,9 @@ import {
   FileText,
   Repeat,
   RefreshCw,
+  AlertCircle,
+  Clock3,
+  CheckCircle2,
 } from "lucide-react";
 
 const TAG_COLORS = [
@@ -159,10 +162,38 @@ const TAG_COLORS = [
 ];
 
 const PRIORITIES = [
-  { value: "LOW", label: "Low", color: "bg-emerald-500", border: "border-l-emerald-400/50" },
-  { value: "MEDIUM", label: "Medium", color: "bg-amber-500", border: "border-l-amber-400/50" },
-  { value: "HIGH", label: "High", color: "bg-red-500", border: "border-l-red-400/50" },
-  { value: "CRITICAL", label: "Critical", color: "bg-purple-500", border: "border-l-purple-400/50" },
+  {
+    value: "LOW",
+    label: "Low",
+    color: "bg-emerald-500",
+    border: "border-l-emerald-400/50",
+    chipBg: "bg-emerald-500/[0.09]",
+    chipText: "text-emerald-900 dark:text-emerald-100",
+  },
+  {
+    value: "MEDIUM",
+    label: "Medium",
+    color: "bg-amber-500",
+    border: "border-l-amber-400/50",
+    chipBg: "bg-amber-500/[0.14]",
+    chipText: "text-amber-950 dark:text-amber-50",
+  },
+  {
+    value: "HIGH",
+    label: "High",
+    color: "bg-rose-500",
+    border: "border-l-rose-400/50",
+    chipBg: "bg-rose-500/[0.09]",
+    chipText: "text-rose-900 dark:text-rose-100",
+  },
+  {
+    value: "CRITICAL",
+    label: "Critical",
+    color: "bg-violet-600",
+    border: "border-l-violet-400/50",
+    chipBg: "bg-violet-500/[0.09]",
+    chipText: "text-violet-900 dark:text-violet-100",
+  },
 ];
 
 const TYPES = [
@@ -171,6 +202,41 @@ const TYPES = [
   { value: "BUG", label: "Bug", color: "bg-red-500" },
   { value: "SUBTASK", label: "Subtask", color: "bg-slate-500" },
 ];
+
+/** Tri-state due-date chip coloring — mirrors the Kanban card's getDueDateTone. */
+function getDetailDueDateTone(dueDate: string, isCompleted: boolean) {
+  if (isCompleted) {
+    return {
+      className:
+        "text-emerald-700/80 bg-emerald-500/[0.08] ring-1 ring-emerald-500/12 dark:text-emerald-300 dark:bg-emerald-500/10",
+      icon: CheckCircle2,
+    };
+  }
+  const due = new Date(dueDate);
+  const now = new Date();
+  const dueDay = new Date(due.getFullYear(), due.getMonth(), due.getDate()).getTime();
+  const nowDay = new Date(now.getFullYear(), now.getMonth(), now.getDate()).getTime();
+  if (dueDay < nowDay) {
+    const daysOverdue = Math.floor((nowDay - dueDay) / (24 * 60 * 60 * 1000));
+    const critical = daysOverdue >= 7;
+    return {
+      className: critical
+        ? "text-rose-800 bg-rose-500/[0.14] ring-1 ring-rose-500/25 dark:text-rose-200 dark:bg-rose-500/15"
+        : "text-rose-700/85 bg-rose-500/[0.07] ring-1 ring-rose-500/12 dark:text-rose-300/90 dark:bg-rose-500/10",
+      icon: AlertCircle,
+    };
+  }
+  if (dueDay === nowDay) {
+    return {
+      className: "text-amber-800/90 bg-amber-500/[0.1] ring-1 ring-amber-500/12 dark:text-amber-100",
+      icon: Clock3,
+    };
+  }
+  return {
+    className: "text-neutral-600 bg-neutral-500/[0.06] dark:text-neutral-300 dark:bg-white/5",
+    icon: Calendar,
+  };
+}
 
 /** Dropdowns inside task detail dialog must sit above the modal (z-50). */
 const TASK_MODAL_DROPDOWN_Z = "z-[110]";
@@ -1341,22 +1407,35 @@ export function TaskDetailModal({
                         One-time task
                       </span>
                     )}
-                    {task.dueDate && (
-                      <span
-                        className={cn(
-                          "td-meta-chip inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-foreground",
-                          isOverdue && "border-destructive/30 bg-destructive/5 text-destructive"
-                        )}
-                      >
-                        <Calendar className="h-3 w-3 shrink-0 opacity-60" aria-hidden />
-                        {new Date(task.dueDate).toLocaleDateString(undefined, {
-                          month: "short",
-                          day: "numeric",
-                          year: "numeric",
-                        })}
-                      </span>
-                    )}
-                    <span className="td-meta-chip inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium text-muted-foreground">
+                    {task.dueDate && (() => {
+                      const tone = getDetailDueDateTone(
+                        task.dueDate,
+                        selectedStatus?.type === "DONE"
+                      );
+                      const ToneIcon = tone.icon;
+                      return (
+                        <span
+                          className={cn(
+                            "td-meta-chip inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
+                            tone.className
+                          )}
+                        >
+                          <ToneIcon className="h-3 w-3 shrink-0 opacity-70" aria-hidden />
+                          {new Date(task.dueDate).toLocaleDateString(undefined, {
+                            month: "short",
+                            day: "numeric",
+                            year: "numeric",
+                          })}
+                        </span>
+                      );
+                    })()}
+                    <span
+                      className={cn(
+                        "td-meta-chip inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
+                        selectedPriority.chipBg,
+                        selectedPriority.chipText
+                      )}
+                    >
                       <span
                         className={cn("h-1.5 w-1.5 shrink-0 rounded-full", selectedPriority.color)}
                         aria-hidden
