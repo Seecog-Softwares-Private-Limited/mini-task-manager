@@ -4,6 +4,12 @@ import * as React from "react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from "@/components/ui/dropdown-menu";
 import { SubtaskAssigneeSelector } from "@/components/tasks/subtask-assignee-selector";
 import { SubtaskDueDatePicker } from "@/components/tasks/subtask-due-date-picker";
 import { SubtaskStatusSelector } from "@/components/tasks/subtask-status-selector";
@@ -30,10 +36,31 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SUBTASK_TITLE_MAX_LENGTH, clampSubtaskTitle } from "@/lib/subtask-limits";
 import { cn } from "@/lib/utils";
 import { getSubtaskAssigneeIds, subtaskAssigneesEqual, withSubtaskAssignees } from "@/lib/subtask-assignees";
-import { MessageSquare, StickyNote } from "lucide-react";
+import { Bell, Check, ChevronDown, MessageSquare, StickyNote } from "lucide-react";
 import { AssignmentAuditCard } from "@/components/tasks/assignment-audit-card";
 
 type MemberHint = { id: string; name: string; email?: string; avatarUrl?: string };
+
+/** Above sheet/drawer overlay (z-50). */
+const DROPDOWN_Z = "z-[110]";
+
+/** Matches the Status/Priority "field" variant shell for visual consistency. */
+const FIELD_SHELL =
+  "h-11 w-full justify-between rounded-xl border-0 bg-white/85 px-4 text-sm font-semibold tracking-tight text-foreground shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] transition-[background-color,box-shadow] hover:bg-white hover:!text-foreground hover:shadow-[inset_0_0_0_1px_rgba(15,23,42,0.12),0_4px_12px_-6px_rgba(15,23,42,0.12)] data-[state=open]:!text-foreground focus-visible:!text-foreground dark:bg-white/[0.06] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)] dark:hover:bg-white/[0.1] dark:hover:!text-foreground dark:data-[state=open]:!text-foreground";
+
+/** Matches the modal's refined input shell (see globals `.td-input-shell`). */
+const PANEL_TEXTAREA_SHELL =
+  "td-input-shell rounded-xl border-0 shadow-[inset_0_0_0_1px_rgba(15,23,42,0.08)] transition-shadow focus-visible:shadow-[inset_0_0_0_1px_rgba(15,23,42,0.12)] dark:shadow-[inset_0_0_0_1px_rgba(255,255,255,0.1)]";
+
+const NOTIFY_OPTIONS: Array<{ value: string; label: string }> = [
+  { value: "", label: "Off" },
+  { value: "0", label: "At due time" },
+  { value: "5", label: "5 minutes before" },
+  { value: "15", label: "15 minutes before" },
+  { value: "30", label: "30 minutes before" },
+  { value: "60", label: "1 hour before" },
+  { value: "120", label: "2 hours before" },
+];
 
 function formatDailyDueSummary(dueDate?: string, dueTime?: string): string {
   const timePart = dueTime?.trim() ? ` · ${dueTime.trim()}` : "";
@@ -387,17 +414,19 @@ export function SubtaskDetailPanel({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label className="text-xs font-semibold text-muted-foreground">Title</Label>
-          <span
-            className={cn(
-              "text-[11px] tabular-nums",
-              draft.title.length >= SUBTASK_TITLE_MAX_LENGTH
-                ? "font-medium text-destructive"
-                : "text-muted-foreground"
-            )}
-            aria-live="polite"
-          >
-            {draft.title.length}/{SUBTASK_TITLE_MAX_LENGTH}
-          </span>
+          {draft.title.length >= SUBTASK_TITLE_MAX_LENGTH - 20 ? (
+            <span
+              className={cn(
+                "text-[11px] tabular-nums",
+                draft.title.length >= SUBTASK_TITLE_MAX_LENGTH
+                  ? "font-medium text-destructive"
+                  : "text-muted-foreground"
+              )}
+              aria-live="polite"
+            >
+              {draft.title.length}/{SUBTASK_TITLE_MAX_LENGTH}
+            </span>
+          ) : null}
         </div>
         <Textarea
           ref={titleRef}
@@ -406,11 +435,11 @@ export function SubtaskDetailPanel({
           onChange={(e) => update("title", clampSubtaskTitle(e.target.value))}
           disabled={fieldsDisabled}
           rows={1}
-          className="min-h-10 resize-none overflow-hidden bg-background/90 py-2.5 leading-snug"
+          className={cn(PANEL_TEXTAREA_SHELL, "min-h-10 resize-none overflow-hidden py-2.5 leading-snug")}
           placeholder="Subtask title"
           aria-describedby="subtask-title-limit-hint"
         />
-        <p id="subtask-title-limit-hint" className="text-[11px] text-muted-foreground">
+        <p id="subtask-title-limit-hint" className="sr-only">
           Maximum {SUBTASK_TITLE_MAX_LENGTH} characters.
         </p>
       </div>
@@ -424,7 +453,7 @@ export function SubtaskDetailPanel({
           onPaste={handleDescriptionPaste}
           disabled={fieldsDisabled}
           rows={5}
-          className="min-h-[120px] resize-y bg-background/90 text-sm leading-relaxed"
+          className={cn(PANEL_TEXTAREA_SHELL, "min-h-[120px] resize-y text-sm leading-relaxed")}
           placeholder="Add a description…"
         />
       </div>
@@ -506,30 +535,60 @@ export function SubtaskDetailPanel({
             <label className="mb-1 block text-[11px] font-medium text-muted-foreground">
               Notify checklist members
             </label>
-            <select
-              value={
-                draft.notifyMinutesBefore == null
-                  ? ""
-                  : String(draft.notifyMinutesBefore)
-              }
-              disabled={fieldsDisabled}
-              onChange={(e) => {
-                const raw = e.target.value;
-                update(
-                  "notifyMinutesBefore",
-                  raw === "" ? undefined : Number(raw)
-                );
-              }}
-              className="h-9 w-full rounded-md border border-input bg-background px-3 text-sm"
-            >
-              <option value="">Off</option>
-              <option value="0">At due time</option>
-              <option value="5">5 minutes before</option>
-              <option value="15">15 minutes before</option>
-              <option value="30">30 minutes before</option>
-              <option value="60">1 hour before</option>
-              <option value="120">2 hours before</option>
-            </select>
+            <DropdownMenu modal={false}>
+              <DropdownMenuTrigger asChild>
+                <Button
+                  type="button"
+                  variant="outline"
+                  disabled={fieldsDisabled}
+                  className={cn(FIELD_SHELL, "h-9 px-3 text-xs")}
+                  aria-label="Notify checklist members"
+                >
+                  <span className="flex min-w-0 flex-1 items-center gap-2">
+                    <Bell className="h-3.5 w-3.5 shrink-0 text-muted-foreground" aria-hidden />
+                    <span className="truncate">
+                      {NOTIFY_OPTIONS.find(
+                        (o) =>
+                          o.value ===
+                          (draft.notifyMinutesBefore == null
+                            ? ""
+                            : String(draft.notifyMinutesBefore))
+                      )?.label ?? "Off"}
+                    </span>
+                  </span>
+                  <ChevronDown className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                </Button>
+              </DropdownMenuTrigger>
+              <DropdownMenuContent
+                align="start"
+                className={cn("w-[var(--radix-dropdown-menu-trigger-width)] min-w-[200px] p-1", DROPDOWN_Z)}
+                sideOffset={6}
+              >
+                {NOTIFY_OPTIONS.map((option) => {
+                  const isCurrent =
+                    option.value ===
+                    (draft.notifyMinutesBefore == null
+                      ? ""
+                      : String(draft.notifyMinutesBefore));
+                  return (
+                    <DropdownMenuItem
+                      key={option.value}
+                      onSelect={(event) => {
+                        event.preventDefault();
+                        update(
+                          "notifyMinutesBefore",
+                          option.value === "" ? undefined : Number(option.value)
+                        );
+                      }}
+                      className="rounded-lg text-sm"
+                    >
+                      <span className="flex-1">{option.label}</span>
+                      {isCurrent ? <Check className="h-3.5 w-3.5 shrink-0 text-primary" /> : null}
+                    </DropdownMenuItem>
+                  );
+                })}
+              </DropdownMenuContent>
+            </DropdownMenu>
           </div>
         ) : null}
         <SubtaskAssigneeSelector
@@ -550,19 +609,28 @@ export function SubtaskDetailPanel({
         />
       </div>
 
-      <label
+      <button
+        type="button"
+        role="checkbox"
+        aria-checked={draft.requireLocation === true}
+        disabled={locationDisabled}
+        onClick={() => update("requireLocation", !(draft.requireLocation === true))}
         className={cn(
-          "flex items-start gap-2 rounded-md border border-border/50 bg-muted/10 px-2.5 py-2",
-          locationDisabled ? "cursor-not-allowed opacity-70" : "cursor-pointer"
+          "flex w-full items-start gap-2.5 rounded-md border border-border/50 bg-muted/10 px-2.5 py-2 text-left",
+          locationDisabled ? "cursor-not-allowed opacity-70" : "cursor-pointer hover:bg-muted/20"
         )}
       >
-        <input
-          type="checkbox"
-          className="mt-0.5 h-3.5 w-3.5 rounded border-border"
-          checked={draft.requireLocation === true}
-          disabled={locationDisabled}
-          onChange={(e) => update("requireLocation", e.target.checked)}
-        />
+        <span
+          className={cn(
+            "mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center rounded-[6px] border transition-colors",
+            draft.requireLocation === true
+              ? "border-primary bg-primary text-primary-foreground"
+              : "border-border bg-background"
+          )}
+          aria-hidden
+        >
+          {draft.requireLocation === true ? <Check className="h-3 w-3" strokeWidth={3} /> : null}
+        </span>
         <span className="space-y-0.5">
           <span className="block text-[12px] font-medium text-foreground">Require location</span>
           <span className="block text-[10px] text-muted-foreground">
@@ -571,7 +639,7 @@ export function SubtaskDetailPanel({
               : "Only the owner or creator can change this"}
           </span>
         </span>
-      </label>
+      </button>
 
       <AssignmentAuditCard
         members={(prefetchedOrgMembers ?? []).map((m) => ({

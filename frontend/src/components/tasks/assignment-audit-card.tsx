@@ -149,16 +149,14 @@ export function AssignmentAuditCard({
       dateTime: formatAuditDateTime(raisedAt) || undefined,
     });
   }
-  rows.push(
-    hasRealUpdate
-      ? {
-          label: "Last Updated",
-          name: updated?.name ?? "Unknown",
-          role: formatRole(updated?.role),
-          dateTime: formatAuditDateTime(updatedAt) || undefined,
-        }
-      : { label: "Last Updated", name: "none", plain: true }
-  );
+  if (hasRealUpdate) {
+    rows.push({
+      label: "Last Updated",
+      name: updated?.name ?? "Unknown",
+      role: formatRole(updated?.role),
+      dateTime: formatAuditDateTime(updatedAt) || undefined,
+    });
+  }
   if (hasAssigned) {
     rows.push({
       label: "Assigned To",
