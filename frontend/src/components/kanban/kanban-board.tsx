@@ -136,7 +136,7 @@ function getColumnColor(status: WorkflowStatus, index: number) {
     return {
       dot: "bg-rose-500",
       ring: "ring-rose-500/20",
-      headerTint: "border-rose-200/60 bg-rose-50/50 dark:border-rose-500/20 dark:bg-rose-500/[0.07]",
+      headerTint: "border-rose-200/60 bg-rose-50/92 dark:border-rose-500/20 dark:bg-rose-500/[0.07]",
       emptyIcon: Circle as LucideIcon,
       emptyIconClass: "text-rose-400/50 dark:text-rose-400/35",
     };
@@ -145,7 +145,7 @@ function getColumnColor(status: WorkflowStatus, index: number) {
     return {
       dot: "bg-amber-500",
       ring: "ring-amber-500/20",
-      headerTint: "border-amber-200/60 bg-amber-50/50 dark:border-amber-500/20 dark:bg-amber-500/[0.07]",
+      headerTint: "border-amber-200/60 bg-amber-50/92 dark:border-amber-500/20 dark:bg-amber-500/[0.07]",
       emptyIcon: Clock3 as LucideIcon,
       emptyIconClass: "text-amber-400/50 dark:text-amber-400/35",
     };
@@ -154,7 +154,7 @@ function getColumnColor(status: WorkflowStatus, index: number) {
     return {
       dot: "bg-emerald-500",
       ring: "ring-emerald-500/20",
-      headerTint: "border-emerald-200/60 bg-emerald-50/50 dark:border-emerald-500/20 dark:bg-emerald-500/[0.07]",
+      headerTint: "border-emerald-200/60 bg-emerald-50/92 dark:border-emerald-500/20 dark:bg-emerald-500/[0.07]",
       emptyIcon: CheckCircle2 as LucideIcon,
       emptyIconClass: "text-emerald-400/50 dark:text-emerald-400/35",
     };
@@ -177,7 +177,7 @@ function getRecurringColumnChrome(status: WorkflowStatus): {
     return {
       surface:
         "border-orange-300/55 bg-gradient-to-b from-orange-50/90 via-orange-50/35 to-background shadow-[0_4px_24px_-12px_rgba(249,115,22,0.25)] dark:from-orange-950/35 dark:via-orange-950/12",
-      header: "border-orange-200/55 bg-orange-50/80 dark:bg-orange-950/30",
+      header: "border-orange-200/55 bg-orange-50/95 dark:bg-orange-950/90",
       icon: AlertTriangle,
       iconClass: "text-orange-600 dark:text-orange-400",
     };
@@ -187,7 +187,7 @@ function getRecurringColumnChrome(status: WorkflowStatus): {
     return {
       surface:
         "border-sky-200/50 bg-gradient-to-b from-sky-50/70 via-sky-50/20 to-background dark:from-sky-950/25 dark:via-sky-950/8",
-      header: "border-sky-200/45 bg-sky-50/60 dark:bg-sky-950/20",
+      header: "border-sky-200/45 bg-sky-50/92 dark:bg-sky-950/85",
       icon: Circle,
       iconClass: "text-sky-600 dark:text-sky-400",
     };
@@ -196,7 +196,7 @@ function getRecurringColumnChrome(status: WorkflowStatus): {
     return {
       surface:
         "border-amber-200/50 bg-gradient-to-b from-amber-50/70 via-amber-50/20 to-background dark:from-amber-950/25 dark:via-amber-950/8",
-      header: "border-amber-200/45 bg-amber-50/60 dark:bg-amber-950/20",
+      header: "border-amber-200/45 bg-amber-50/92 dark:bg-amber-950/85",
       icon: Clock3,
       iconClass: "text-amber-600 dark:text-amber-400",
     };
@@ -205,14 +205,14 @@ function getRecurringColumnChrome(status: WorkflowStatus): {
     return {
       surface:
         "border-emerald-200/50 bg-gradient-to-b from-emerald-50/70 via-emerald-50/20 to-background dark:from-emerald-950/25 dark:via-emerald-950/8",
-      header: "border-emerald-200/45 bg-emerald-50/60 dark:bg-emerald-950/20",
+      header: "border-emerald-200/45 bg-emerald-50/92 dark:bg-emerald-950/85",
       icon: CheckCircle2,
       iconClass: "text-emerald-600 dark:text-emerald-400",
     };
   }
   return {
     surface: "border-border/50 bg-muted/10",
-    header: "border-border/45 bg-card/90",
+    header: "border-border/45 bg-card/97",
     icon: Circle,
     iconClass: "text-muted-foreground",
   };
@@ -663,7 +663,7 @@ function DroppableColumn({
       {/* Header — sticky inside column */}
       <div
         className={cn(
-          "sticky top-0 z-10 shrink-0 border-b px-3 py-2 backdrop-blur-sm",
+          "sticky top-0 z-10 shrink-0 border-b px-3 py-2",
           isRecurringBoard ? recurringChrome?.header : colorSet.headerTint
         )}
       >

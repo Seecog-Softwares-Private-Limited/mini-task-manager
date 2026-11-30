@@ -302,8 +302,8 @@ export function WorkspaceCard({
       {/* Quick actions */}
       <div
         className={cn(
-          "absolute inset-x-0 bottom-0 z-10 flex items-center gap-0.5 border-t border-slate-200/60 bg-white/95 px-1.5 py-1 backdrop-blur-sm",
-          "dark:border-border/50 dark:bg-card/95 max-sm:hidden"
+          "absolute inset-x-0 bottom-0 z-10 flex items-center gap-0.5 border-t border-slate-200/60 bg-white/97 px-1.5 py-1",
+          "dark:border-border/50 dark:bg-card/97 max-sm:hidden"
         )}
         onClick={(e) => e.stopPropagation()}
         onKeyDown={(e) => e.stopPropagation()}

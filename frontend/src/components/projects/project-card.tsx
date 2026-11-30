@@ -358,8 +358,8 @@ export function ProjectCard({
       {!isTemp && (
         <div
           className={cn(
-            "pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex h-8 items-center gap-0.5 border-t border-slate-200/50 bg-gradient-to-t from-white via-white/95 to-white/80 px-1.5 backdrop-blur-sm",
-            "dark:border-border/50 dark:from-card dark:via-card/95 dark:to-card/80 max-sm:hidden"
+            "pointer-events-auto absolute inset-x-0 bottom-0 z-10 flex h-8 items-center gap-0.5 border-t border-slate-200/50 bg-gradient-to-t from-white via-white/97 to-white/92 px-1.5",
+            "dark:border-border/50 dark:from-card dark:via-card/97 dark:to-card/92 max-sm:hidden"
           )}
           onClick={(e) => e.stopPropagation()}
           onKeyDown={(e) => e.stopPropagation()}

@@ -465,7 +465,7 @@ export function ScrumBoard({
               const collapsed = collapsedSwimlanes?.[swimlane.id];
               return (
                 <tr key={swimlane.id} className="border-b border-muted/30">
-                  <td className="sticky left-0 z-10 border-r bg-background/95 backdrop-blur px-3 py-2">
+                  <td className="sticky left-0 z-10 border-r bg-background px-3 py-2">
                     <button
                       type="button"
                       onClick={() => onToggleSwimlaneCollapse?.(swimlane.id)}
