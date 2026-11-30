@@ -19,7 +19,7 @@ import {
   resolveSubtaskStatus,
   type SubtaskStatus,
 } from "@/lib/subtask-status";
-import { getSubtaskRowClassName, getSubtaskRowStyle } from "@/lib/subtask-row-style";
+import { getSubtaskRowClassName, getSubtaskDueDateTone } from "@/lib/subtask-row-style";
 import type { OrgMember } from "@/types/api";
 import { getSubtaskAssigneeIds } from "@/lib/subtask-assignees";
 import { normalizeAssigneeUserId } from "@/lib/task-assignees";
@@ -57,8 +57,6 @@ interface SubtaskCompactRowProps {
   onDueDateChange?: (dueDate?: string, dueTime?: string) => void;
   /** Opens threaded checklist comments (planner notes). */
   onNotesClick?: () => void;
-  /** 1-based position number shown below the checkbox (e.g. #1). */
-  subtaskNumber?: number;
 }
 
 function dueDateInputValue(value?: string): string {
@@ -115,7 +113,6 @@ export function SubtaskCompactRow({
   onAssigneeChange,
   onDueDateChange,
   onNotesClick,
-  subtaskNumber,
 }: SubtaskCompactRowProps) {
   const resolvedAssigneeIds = getSubtaskAssigneeIds({ assigneeId, assigneeIds });
   const hasNote = Boolean(note?.trim());
@@ -154,27 +151,26 @@ export function SubtaskCompactRow({
         "group flex items-center gap-2.5 rounded-lg border px-3 py-2",
         getSubtaskRowClassName(rowInput)
       )}
-      style={getSubtaskRowStyle(rowInput)}
     >
-      <div className="flex shrink-0 flex-col items-center gap-[3px] self-start pt-[1px]">
-        <input
-          type="checkbox"
-          checked={completed}
-          disabled={editDisabled}
-          onChange={(e) => {
-            e.stopPropagation();
-            onToggleComplete();
-          }}
-          onClick={(e) => e.stopPropagation()}
-          className="h-3.5 w-3.5 rounded-[4px] border-input/80 accent-primary"
-          aria-label={`Mark "${title}" complete`}
-        />
-        {subtaskNumber != null && (
-          <span className="select-none text-[10px] font-bold leading-none text-primary/50">
-            #{subtaskNumber}
-          </span>
+      <button
+        type="button"
+        onClick={(e) => {
+          e.stopPropagation();
+          if (!editDisabled) onToggleComplete();
+        }}
+        disabled={editDisabled}
+        aria-pressed={completed}
+        aria-label={completed ? `Mark "${title}" incomplete` : `Mark "${title}" complete`}
+        className={cn(
+          "mt-0.5 flex h-[18px] w-[18px] shrink-0 items-center justify-center self-start rounded-[6px] border transition-colors",
+          completed
+            ? "border-primary bg-primary text-primary-foreground"
+            : "border-border bg-background hover:border-primary/60 hover:bg-primary/5",
+          editDisabled && "cursor-not-allowed opacity-60"
         )}
-      </div>
+      >
+        {completed ? <Check className="h-3 w-3" strokeWidth={3} aria-hidden /> : null}
+      </button>
       <button
         type="button"
         onClick={onRowClick}
@@ -192,11 +188,14 @@ export function SubtaskCompactRow({
           {title || "Untitled subtask"}
         </span>
         {dueDate && (
-          <span className="flex items-baseline gap-1.5 leading-none">
-            <span className="text-[10px] font-bold text-red-500">Due Date</span>
-            <span className="text-[10px] font-medium text-foreground/50">
-              {formatDueDateLabel(dueDate, dueTime)}
-            </span>
+          <span
+            className={cn(
+              "flex items-center gap-1 text-[10.5px] leading-none",
+              getSubtaskDueDateTone(rowInput)
+            )}
+          >
+            <CalendarDays className="h-2.5 w-2.5 shrink-0" aria-hidden />
+            {formatDueDateLabel(dueDate, dueTime)}
           </span>
         )}
       </button>

@@ -315,18 +315,6 @@ function formatTaskDueDatePrimary(iso?: string | null): string {
   return d.toLocaleDateString(undefined, { day: "numeric", month: "short", year: "numeric" });
 }
 
-/** Helper line with weekday, e.g. `Sat, 30 May 2026`. */
-function formatTaskDueDateHelper(iso?: string | null): string | null {
-  const d = parseTaskDueDate(iso);
-  if (!d) return null;
-  return d.toLocaleDateString(undefined, {
-    weekday: "short",
-    day: "numeric",
-    month: "short",
-    year: "numeric",
-  });
-}
-
 function formatRelativeTime(input: string | Date): string {
   const date = input instanceof Date ? input : new Date(input);
   if (Number.isNaN(date.getTime())) return "";
@@ -1683,12 +1671,11 @@ export function TaskDetailModal({
                         />
                       ) : null}
                       */}
-                      {checklist.map((item, idx) => {
+                      {checklist.map((item) => {
                         const expanded = expandedSubtaskId === item.id;
                         return (
                           <div key={item.id} className="space-y-0">
                             <SubtaskCompactRow
-                              subtaskNumber={checklist.length - idx}
                               title={item.title}
                               completed={resolveSubtaskStatus(item) === "DONE"}
                               status={resolveSubtaskStatus(item)}
@@ -2335,29 +2322,22 @@ export function TaskDetailModal({
                           </div>
                         )}
 
-                        {task.dueDate ? (
-                          <div className="flex items-center justify-between gap-3">
-                            <p className="text-xs text-muted-foreground">
-                              {[formatTaskDueDateHelper(task.dueDate), task.dueTime?.slice(0, 5)]
-                                .filter(Boolean)
-                                .join(" · ")}
-                            </p>
-                            {canEditAll ? (
-                              <Button
-                                type="button"
-                                variant="ghost"
-                                size="sm"
-                                className="h-7 shrink-0 rounded-lg px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
-                                disabled={updateMutation.isPending}
-                                onClick={() =>
-                                  updateMutation.mutate({ dueDate: null, dueTime: null })
-                                }
-                              >
-                                Clear
-                              </Button>
-                            ) : null}
+                        {task.dueDate && canEditAll ? (
+                          <div className="flex justify-end">
+                            <Button
+                              type="button"
+                              variant="ghost"
+                              size="sm"
+                              className="h-7 shrink-0 rounded-lg px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
+                              disabled={updateMutation.isPending}
+                              onClick={() =>
+                                updateMutation.mutate({ dueDate: null, dueTime: null })
+                              }
+                            >
+                              Clear due date
+                            </Button>
                           </div>
-                        ) : !canEditAll ? (
+                        ) : !task.dueDate && !canEditAll ? (
                           <p className="text-xs text-muted-foreground">No date selected</p>
                         ) : null}
 

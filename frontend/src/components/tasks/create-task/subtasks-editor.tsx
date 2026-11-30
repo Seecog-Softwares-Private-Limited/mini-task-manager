@@ -32,7 +32,7 @@ import {
   type SubtaskStatus,
 } from "@/lib/subtask-status";
 import { compareSubtasksByDisplayOrder } from "@/lib/subtask-sort";
-import { getSubtaskRowClassName, getSubtaskRowStyle } from "@/lib/subtask-row-style";
+import { getSubtaskRowClassName } from "@/lib/subtask-row-style";
 import {
   SubtaskPrioritySelector,
   resolveSubtaskPriority,
@@ -532,7 +532,6 @@ export function SubtasksEditor({
                     getSubtaskRowClassName(rowInput),
                     isEditingThis && "ring-1 ring-primary/15"
                   )}
-                  style={getSubtaskRowStyle(rowInput)}
                 >
                   <button
                     type="button"
