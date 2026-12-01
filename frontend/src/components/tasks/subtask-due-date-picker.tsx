@@ -149,7 +149,7 @@ export function SubtaskDueDatePicker({
         onPointerDown={(e) => e.stopPropagation()}
       >
         <DropdownMenuLabel className="px-0 pt-0 text-xs font-semibold">
-          Subtask due date & time
+          Due date & time
         </DropdownMenuLabel>
         <DropdownMenuSeparator />
         <div className="space-y-3 pt-2">

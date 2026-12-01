@@ -83,6 +83,7 @@ import {
   type SubtaskDraft,
 } from "@/components/tasks/subtasks/subtask-detail-panel";
 import { resolveSubtaskPriority } from "@/components/tasks/subtask-priority-selector";
+import { SubtaskDueDatePicker } from "@/components/tasks/subtask-due-date-picker";
 import { CommentInputWithMentions } from "@/components/tasks/comment-input-with-mentions";
 import {
   normalizeDescriptionHtml,
@@ -1624,8 +1625,8 @@ export function TaskDetailModal({
                     </div>
                     <div className="space-y-2">
                       <div id="task-checklist-add" className="flex gap-2 pb-3">
-                        <div className="td-input-shell flex min-h-11 flex-1 items-center gap-2 rounded-2xl px-1 pl-3 transition-[box-shadow,ring-color] focus-within:ring-2 focus-within:ring-primary/20">
-                          <Plus className="h-4 w-4 shrink-0 text-muted-foreground/50" aria-hidden />
+                        <div className="td-input-shell group flex min-h-11 flex-1 items-center gap-2 rounded-2xl px-3.5 transition-[border-color,box-shadow] duration-300 ease-out focus-within:border-primary/50 focus-within:shadow-[0_0_0_4px_hsl(var(--primary)/0.12),0_6px_20px_-8px_hsl(var(--primary)/0.35)]">
+                          <Plus className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-colors duration-300 group-focus-within:text-primary/70" aria-hidden />
                           <Input
                             placeholder="Add an item…"
                             aria-label="Add checklist item"
@@ -1639,7 +1640,7 @@ export function TaskDetailModal({
                                 appendSubtask(newCheckItem);
                               }
                             }}
-                            className="h-10 flex-1 border-0 bg-transparent px-0 text-sm shadow-none focus-visible:ring-0 focus-visible:ring-offset-0"
+                            className="h-10 flex-1 border-0 bg-transparent px-0 text-sm shadow-none outline-none focus:outline-none focus-visible:outline-none focus-visible:ring-0 focus-visible:ring-offset-0"
                           />
                         </div>
                         <Button
@@ -2235,70 +2236,20 @@ export function TaskDetailModal({
                         </Label>
 
                         {canEditAll ? (
-                          <div className="space-y-2">
-                            <label
-                              htmlFor="task-detail-due-date"
-                              className={cn(
-                                "relative block cursor-pointer",
-                                updateMutation.isPending && "cursor-default"
-                              )}
-                            >
-                              <Input
-                                id="task-detail-due-date"
-                                type="date"
-                                disabled={updateMutation.isPending}
-                                value={taskDueDateToInputValue(task.dueDate)}
-                                onChange={(e) => {
-                                  const v = e.target.value;
-                                  updateMutation.mutate({
-                                    dueDate: v ? v : null,
-                                    dueTime: v ? task.dueTime ?? null : null,
-                                  });
-                                }}
-                                className="absolute inset-0 z-10 h-full w-full cursor-pointer opacity-0 disabled:cursor-not-allowed"
-                                aria-label="Due date"
-                              />
-                              <div
-                                className={cn(
-                                  "pointer-events-none flex h-11 w-full items-center gap-3 rounded-xl border px-3.5 transition-colors",
-                                  isOverdue && task.dueDate
-                                    ? "border-destructive/30 bg-destructive/[0.04]"
-                                    : "border-[#E5E7EB] bg-white dark:border-border dark:bg-white/[0.06]"
-                                )}
-                              >
-                                <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
-                                <span
-                                  className={cn(
-                                    "min-w-0 flex-1 truncate text-sm font-medium",
-                                    task.dueDate ? "text-foreground" : "text-muted-foreground"
-                                  )}
-                                >
-                                  {formatTaskDueDatePrimary(task.dueDate)}
-                                </span>
-                              </div>
-                            </label>
-                            {task.dueDate ? (
-                              <div className="flex items-center gap-2">
-                                <Input
-                                  type="time"
-                                  disabled={updateMutation.isPending}
-                                  value={
-                                    task.dueTime &&
-                                    /^([01]\d|2[0-3]):[0-5]\d/.test(task.dueTime)
-                                      ? task.dueTime.slice(0, 5)
-                                      : ""
-                                  }
-                                  onChange={(e) => {
-                                    updateMutation.mutate({
-                                      dueTime: e.target.value || null,
-                                    });
-                                  }}
-                                  className="h-11 rounded-xl border-[#E5E7EB] bg-white text-sm dark:border-border dark:bg-white/[0.06]"
-                                  aria-label="Due time (optional)"
-                                />
-                              </div>
-                            ) : null}
-                          </div>
+                          <SubtaskDueDatePicker
+                            value={taskDueDateToInputValue(task.dueDate)}
+                            dueTime={task.dueTime ?? undefined}
+                            completed={selectedStatus?.type === "DONE"}
+                            variant="panel"
+                            disabled={updateMutation.isPending}
+                            onChange={(date, dueTime) => {
+                              if (!date) {
+                                updateMutation.mutate({ dueDate: null, dueTime: null });
+                                return;
+                              }
+                              updateMutation.mutate({ dueDate: date, dueTime: dueTime ?? null });
+                            }}
+                          />
                         ) : (
                           <div
                             className={cn(
@@ -2322,22 +2273,7 @@ export function TaskDetailModal({
                           </div>
                         )}
 
-                        {task.dueDate && canEditAll ? (
-                          <div className="flex justify-end">
-                            <Button
-                              type="button"
-                              variant="ghost"
-                              size="sm"
-                              className="h-7 shrink-0 rounded-lg px-2 text-xs font-normal text-muted-foreground hover:text-foreground"
-                              disabled={updateMutation.isPending}
-                              onClick={() =>
-                                updateMutation.mutate({ dueDate: null, dueTime: null })
-                              }
-                            >
-                              Clear due date
-                            </Button>
-                          </div>
-                        ) : !task.dueDate && !canEditAll ? (
+                        {!task.dueDate && !canEditAll ? (
                           <p className="text-xs text-muted-foreground">No date selected</p>
                         ) : null}
 
