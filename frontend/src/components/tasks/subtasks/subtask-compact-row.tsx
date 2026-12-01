@@ -148,7 +148,7 @@ export function SubtaskCompactRow({
   return (
     <div
       className={cn(
-        "group flex items-center gap-2.5 rounded-lg border px-3 py-2",
+        "group flex items-start gap-2.5 rounded-lg border px-3 py-2",
         getSubtaskRowClassName(rowInput)
       )}
     >
@@ -181,7 +181,7 @@ export function SubtaskCompactRow({
       >
         <span
           className={cn(
-            "min-w-0 w-full truncate text-[13px] font-medium tracking-tight text-foreground/90",
+            "min-w-0 w-full break-words text-[13px] font-medium leading-snug tracking-tight text-foreground/90",
             completed && "text-muted-foreground/80 line-through decoration-muted-foreground/40"
           )}
         >
@@ -200,7 +200,7 @@ export function SubtaskCompactRow({
         )}
       </button>
       <div
-        className="flex shrink-0 items-center gap-1.5"
+        className="flex shrink-0 items-center gap-1.5 self-center"
         onClick={(e) => e.stopPropagation()}
       >
         {onStatusChange ? (
