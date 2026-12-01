@@ -8,6 +8,7 @@ import {
   CalendarClock,
   Check,
   Clock,
+  CreditCard,
   Eye,
   FolderKanban,
   MoreHorizontal,
@@ -351,7 +352,10 @@ export function WorkspaceCard({
                 Edit workspace
               </DropdownMenuItem>
             )}
-            <DropdownMenuItem onClick={onBilling}>Billing</DropdownMenuItem>
+            <DropdownMenuItem onClick={onBilling}>
+              <CreditCard className="mr-2 h-4 w-4" />
+              Billing
+            </DropdownMenuItem>
             {org.myRole?.toLowerCase() === "owner" && (
               <>
                 <DropdownMenuSeparator />
