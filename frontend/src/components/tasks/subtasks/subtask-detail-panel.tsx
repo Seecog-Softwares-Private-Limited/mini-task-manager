@@ -1,6 +1,7 @@
 "use client";
 
 import * as React from "react";
+import dynamic from "next/dynamic";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
 import { Textarea } from "@/components/ui/textarea";
@@ -38,6 +39,22 @@ import { cn } from "@/lib/utils";
 import { getSubtaskAssigneeIds, subtaskAssigneesEqual, withSubtaskAssignees } from "@/lib/subtask-assignees";
 import { Bell, Check, ChevronDown, MessageSquare, StickyNote } from "lucide-react";
 import { AssignmentAuditCard } from "@/components/tasks/assignment-audit-card";
+
+const SubtaskDescriptionEditor = dynamic(
+  () =>
+    import("@/components/tasks/subtasks/subtask-description-editor").then(
+      (mod) => mod.SubtaskDescriptionEditor
+    ),
+  {
+    ssr: false,
+    loading: () => (
+      <div
+        className="h-[220px] animate-pulse rounded-xl bg-muted/30 ring-1 ring-border/20"
+        aria-hidden
+      />
+    ),
+  }
+);
 
 type MemberHint = { id: string; name: string; email?: string; avatarUrl?: string };
 
@@ -181,7 +198,6 @@ export function SubtaskDetailPanel({
   const [discardConfirmOpen, setDiscardConfirmOpen] = React.useState(false);
   const baselineRef = React.useRef(initialDraft);
   const titleRef = React.useRef<HTMLTextAreaElement>(null);
-  const descriptionRef = React.useRef<HTMLTextAreaElement>(null);
 
   React.useLayoutEffect(() => {
     const el = titleRef.current;
@@ -265,10 +281,11 @@ export function SubtaskDetailPanel({
     });
   };
 
-  const handleDescriptionPaste = (event: React.ClipboardEvent<HTMLTextAreaElement>) => {
+  const handleDescriptionPaste = (event: ClipboardEvent) => {
     const image = getClipboardImageFile(event.clipboardData);
     if (!image) return;
     event.preventDefault();
+    event.stopPropagation();
     const err = validateTaskPasteImageFile(image);
     if (err) {
       toast({ title: "Paste failed", description: err, variant: "error" });
@@ -446,15 +463,11 @@ export function SubtaskDetailPanel({
 
       <div className="space-y-1.5">
         <Label className="text-xs font-semibold text-muted-foreground">Description</Label>
-        <Textarea
-          ref={descriptionRef}
+        <SubtaskDescriptionEditor
           value={draft.description ?? ""}
-          onChange={(e) => update("description", e.target.value)}
+          onChange={(html) => update("description", html)}
           onPaste={handleDescriptionPaste}
           disabled={fieldsDisabled}
-          rows={5}
-          className={cn(PANEL_TEXTAREA_SHELL, "min-h-[120px] resize-y text-sm leading-relaxed")}
-          placeholder="Add a description…"
         />
       </div>
 
