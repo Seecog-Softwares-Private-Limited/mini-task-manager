@@ -3,6 +3,7 @@
 import { useState, useEffect } from "react";
 import Link from "next/link";
 import { IconArrowRight, IconLogo } from "../icons";
+import { ThemeToggle } from "@/components/theme-toggle";
 
 const NAV_LINKS = [
   { label: "Features", href: "#features" },
@@ -43,7 +44,8 @@ export function Navbar() {
           ))}
         </div>
 
-        <div className="hidden md:flex items-center gap-2">
+        <div className="hidden md:flex items-center gap-1.5">
+          <ThemeToggle />
           <Link href="/login" className="lp-btn-ghost">Sign in</Link>
           <Link href="/signup" className="lp-btn-primary">
             Start free
@@ -51,17 +53,20 @@ export function Navbar() {
           </Link>
         </div>
 
-        <button
-          type="button"
-          onClick={() => setMobileOpen(!mobileOpen)}
-          className="md:hidden flex flex-col justify-center gap-1.5 p-2 -mr-2 rounded-lg hover:bg-muted/50 transition-colors"
-          aria-label={mobileOpen ? "Close menu" : "Open menu"}
-          aria-expanded={mobileOpen}
-        >
-          <span className={`block h-0.5 w-5 bg-foreground rounded transition-all duration-300 origin-center ${mobileOpen ? "rotate-45 translate-y-2" : ""}`} />
-          <span className={`block h-0.5 w-5 bg-foreground rounded transition-all duration-300 ${mobileOpen ? "opacity-0 scale-x-0" : ""}`} />
-          <span className={`block h-0.5 w-5 bg-foreground rounded transition-all duration-300 origin-center ${mobileOpen ? "-rotate-45 -translate-y-2" : ""}`} />
-        </button>
+        <div className="md:hidden flex items-center gap-1">
+          <ThemeToggle />
+          <button
+            type="button"
+            onClick={() => setMobileOpen(!mobileOpen)}
+            className="flex flex-col justify-center gap-1.5 p-2 -mr-2 rounded-lg hover:bg-muted/50 transition-colors"
+            aria-label={mobileOpen ? "Close menu" : "Open menu"}
+            aria-expanded={mobileOpen}
+          >
+            <span className={`block h-0.5 w-5 bg-foreground rounded transition-all duration-300 origin-center ${mobileOpen ? "rotate-45 translate-y-2" : ""}`} />
+            <span className={`block h-0.5 w-5 bg-foreground rounded transition-all duration-300 ${mobileOpen ? "opacity-0 scale-x-0" : ""}`} />
+            <span className={`block h-0.5 w-5 bg-foreground rounded transition-all duration-300 origin-center ${mobileOpen ? "-rotate-45 -translate-y-2" : ""}`} />
+          </button>
+        </div>
       </nav>
 
       {mobileOpen && (

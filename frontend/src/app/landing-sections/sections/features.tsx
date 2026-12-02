@@ -68,10 +68,7 @@ export function FeaturesSection() {
             >
               <div
                 className="lp-icon-box mb-4"
-                style={{
-                  background: `hsl(${feature.hue} 85% 95%)`,
-                  color: `hsl(${feature.hue} 65% 42%)`,
-                }}
+                style={{ "--hue": feature.hue } as React.CSSProperties}
               >
                 <feature.icon />
               </div>

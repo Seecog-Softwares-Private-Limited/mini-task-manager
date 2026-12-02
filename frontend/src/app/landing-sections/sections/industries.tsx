@@ -34,10 +34,7 @@ export function IndustriesSection() {
             >
               <div
                 className="lp-industry-badge mb-4"
-                style={{
-                  background: `hsl(${ind.hue} 88% 95%)`,
-                  color: `hsl(${ind.hue} 72% 36%)`,
-                }}
+                style={{ "--hue": ind.hue } as React.CSSProperties}
               >
                 {ind.code}
               </div>

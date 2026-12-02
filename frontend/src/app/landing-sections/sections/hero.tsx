@@ -70,10 +70,7 @@ export function HeroSection() {
             <div key={stat.label} className="flex items-start gap-3 justify-center lg:justify-start">
               <span
                 className="lp-stat-icon"
-                style={{
-                  background: `hsl(${stat.hue} 85% 95%)`,
-                  color: `hsl(${stat.hue} 65% 42%)`,
-                }}
+                style={{ "--hue": stat.hue } as React.CSSProperties}
               >
                 <stat.icon className="h-4 w-4" />
               </span>
