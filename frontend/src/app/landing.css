@@ -209,6 +209,16 @@ html.lp-active {
   border-top: 1px solid hsl(var(--border) / 0.7);
 }
 
+.lp-root .lp-stat-icon {
+  display: inline-flex;
+  align-items: center;
+  justify-content: center;
+  width: 2.25rem;
+  height: 2.25rem;
+  border-radius: calc(var(--radius) - 4px);
+  flex-shrink: 0;
+}
+
 .lp-root .lp-hero-stat-value {
   font-size: clamp(1.5rem, 2.4vw, 1.875rem);
   font-weight: 700;
@@ -486,37 +496,47 @@ html.lp-active {
 .lp-root .lp-orb {
   position: absolute;
   border-radius: 50%;
-  filter: blur(60px);
+  filter: blur(64px);
   pointer-events: none;
-  opacity: 0.5;
+  opacity: 0.65;
 }
 
 .lp-root .lp-orb-1 {
-  top: -8rem;
-  right: -6rem;
-  width: 24rem;
-  height: 24rem;
-  background: radial-gradient(circle, hsl(var(--gradient-start) / 0.35), transparent 70%);
+  top: -9rem;
+  right: -7rem;
+  width: 30rem;
+  height: 30rem;
+  background: radial-gradient(circle, hsl(var(--gradient-start) / 0.45), transparent 70%);
   animation: lp-orb-float 14s ease-in-out infinite;
 }
 
 .lp-root .lp-orb-2 {
-  top: 6rem;
-  left: -8rem;
-  width: 22rem;
-  height: 22rem;
-  background: radial-gradient(circle, hsl(var(--gradient-end) / 0.3), transparent 70%);
+  top: 5rem;
+  left: -9rem;
+  width: 27rem;
+  height: 27rem;
+  background: radial-gradient(circle, hsl(var(--gradient-end) / 0.38), transparent 70%);
   animation: lp-orb-float 16s ease-in-out infinite reverse;
 }
 
 .lp-root .lp-orb-3 {
-  bottom: -10rem;
+  bottom: -11rem;
   left: 38%;
-  width: 28rem;
-  height: 28rem;
-  background: radial-gradient(circle, rgb(245 158 11 / 0.14), transparent 70%);
+  width: 34rem;
+  height: 34rem;
+  background: radial-gradient(circle, rgb(245 158 11 / 0.18), transparent 70%);
   animation: lp-orb-float 20s ease-in-out infinite;
   animation-delay: -4s;
+}
+
+.lp-root .lp-orb-4 {
+  top: 2rem;
+  left: 48%;
+  width: 20rem;
+  height: 20rem;
+  background: radial-gradient(circle, hsl(var(--primary) / 0.3), transparent 70%);
+  animation: lp-orb-float 18s ease-in-out infinite reverse;
+  animation-delay: -8s;
 }
 
 @keyframes lp-orb-float {
@@ -770,6 +790,7 @@ html.lp-active {
   .lp-root .lp-orb-1,
   .lp-root .lp-orb-2,
   .lp-root .lp-orb-3,
+  .lp-root .lp-orb-4,
   .lp-root .lp-float-card-1,
   .lp-root .lp-float-card-2 {
     animation: none !important;

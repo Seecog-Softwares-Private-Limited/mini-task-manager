@@ -2,13 +2,13 @@ import { IconCheck } from "../icons";
 import { SpotlightCard } from "./spotlight-card";
 
 const INDUSTRIES = [
-  { code: "RST", label: "Restaurant", desc: "Outlets, kitchens, cloud kitchens", report: "FSSAI hygiene log" },
-  { code: "CON", label: "Construction", desc: "Builders, real estate, contractors", report: "RERA progress evidence" },
-  { code: "HOS", label: "Hospital", desc: "Hospitals, nursing homes, clinics", report: "NABH evidence pack" },
-  { code: "SCH", label: "School", desc: "Schools, colleges, hostels", report: "Inspection evidence" },
-  { code: "FM", label: "Facility management", desc: "Housekeeping, security, technical", report: "Client SLA report" },
-  { code: "HTL", label: "Hotel", desc: "Hotels, resorts, service apartments", report: "Brand standards audit" },
-  { code: "GEN", label: "General team / IT", desc: "IT teams, agencies, any office team", report: "Delivery report" },
+  { code: "RST", label: "Restaurant", desc: "Outlets, kitchens, cloud kitchens", report: "FSSAI hygiene log", hue: 28 },
+  { code: "CON", label: "Construction", desc: "Builders, real estate, contractors", report: "RERA progress evidence", hue: 217 },
+  { code: "HOS", label: "Hospital", desc: "Hospitals, nursing homes, clinics", report: "NABH evidence pack", hue: 346 },
+  { code: "SCH", label: "School", desc: "Schools, colleges, hostels", report: "Inspection evidence", hue: 239 },
+  { code: "FM", label: "Facility management", desc: "Housekeeping, security, technical", report: "Client SLA report", hue: 173 },
+  { code: "HTL", label: "Hotel", desc: "Hotels, resorts, service apartments", report: "Brand standards audit", hue: 262 },
+  { code: "GEN", label: "General team / IT", desc: "IT teams, agencies, any office team", report: "Delivery report", hue: 199 },
 ];
 
 export function IndustriesSection() {
@@ -32,7 +32,15 @@ export function IndustriesSection() {
               className="lp-card lp-card-interactive lp-reveal p-5"
               style={{ transitionDelay: `${i * 0.05}s` }}
             >
-              <div className="lp-industry-badge mb-4">{ind.code}</div>
+              <div
+                className="lp-industry-badge mb-4"
+                style={{
+                  background: `hsl(${ind.hue} 88% 95%)`,
+                  color: `hsl(${ind.hue} 72% 36%)`,
+                }}
+              >
+                {ind.code}
+              </div>
               <h3 className="text-[0.9375rem] font-semibold text-foreground mb-1">{ind.label}</h3>
               <p className="text-[0.8125rem] text-muted-foreground leading-relaxed">{ind.desc}</p>
               <div className="lp-industry-report">

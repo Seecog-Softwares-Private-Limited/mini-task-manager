@@ -13,31 +13,37 @@ const FEATURES = [
     icon: IconMapPin,
     title: "Sites, outlets & issue tracking",
     desc: "Track every outlet, site, ward, or client location. Log issues, snags, tickets, or complaints — whatever your industry calls them.",
+    hue: 217,
   },
   {
     icon: IconFileCheck,
     title: "Compliance evidence exports",
     desc: "One-click FSSAI hygiene logs, RERA progress evidence, NABH packs, or SLA reports — audit-ready whenever you need them.",
+    hue: 152,
   },
   {
     icon: IconAutomation,
     title: "Recurring checklists & approvals",
     desc: "Schedule recurring inspections with built-in submit-and-review workflows, so nothing ships without sign-off.",
+    hue: 262,
   },
   {
     icon: IconLayers,
     title: "Seven industry editions",
     desc: "The same engine, relabeled for your team instantly — Outlets for restaurants, Snags for construction, Wards for hospitals.",
+    hue: 38,
   },
   {
     icon: IconShield,
     title: "Role-based access & audit trail",
     desc: "Organization-level permissions, audit logs, and per-seat billing keep every site's data secure and accountable.",
+    hue: 346,
   },
   {
     icon: IconIntegration,
     title: "API-first, with Jira import",
     desc: "Full REST API and webhooks, plus a built-in Jira importer to bring existing projects over in minutes.",
+    hue: 199,
   },
 ];
 
@@ -60,7 +66,13 @@ export function FeaturesSection() {
               className="lp-card lp-card-interactive lp-reveal p-6"
               style={{ transitionDelay: `${i * 0.06}s` }}
             >
-              <div className="lp-icon-box mb-4">
+              <div
+                className="lp-icon-box mb-4"
+                style={{
+                  background: `hsl(${feature.hue} 85% 95%)`,
+                  color: `hsl(${feature.hue} 65% 42%)`,
+                }}
+              >
                 <feature.icon />
               </div>
               <h3 className="text-[1rem] font-semibold text-foreground mb-1.5">{feature.title}</h3>

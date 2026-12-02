@@ -1,6 +1,13 @@
 import Link from "next/link";
-import { IconArrowRight, IconCheck } from "../icons";
+import { IconArrowRight, IconCheck, IconLayers, IconChart, IconShield } from "../icons";
 import { HeroMockup } from "./hero-mockup";
+
+const HERO_STATS = [
+  { value: "7", label: "Industry editions", icon: IconLayers, hue: 262 },
+  { value: "<2 min", label: "To your first site live", icon: IconChart, hue: 217 },
+  { value: "24/7", label: "Compliance evidence, ready", icon: IconShield, hue: 152 },
+  { value: "₹0", label: "To start, forever", icon: IconCheck, hue: 38 },
+];
 
 export function HeroSection() {
   return (
@@ -9,6 +16,7 @@ export function HeroSection() {
       <div className="lp-orb lp-orb-1" aria-hidden />
       <div className="lp-orb lp-orb-2" aria-hidden />
       <div className="lp-orb lp-orb-3" aria-hidden />
+      <div className="lp-orb lp-orb-4" aria-hidden />
       <div className="lp-grain" aria-hidden />
 
       <div className="relative mx-auto max-w-6xl px-6 lg:px-8 pt-28 pb-20 sm:pt-32 sm:pb-24 lg:pt-36">
@@ -58,15 +66,21 @@ export function HeroSection() {
         </div>
 
         <div className="lp-animate-in lp-delay-5 lp-hero-stats mt-16 sm:mt-20 grid grid-cols-2 sm:grid-cols-4 gap-6 sm:gap-8">
-          {[
-            { value: "7", label: "Industry editions" },
-            { value: "<2 min", label: "To your first site live" },
-            { value: "24/7", label: "Compliance evidence, ready" },
-            { value: "₹0", label: "To start, forever" },
-          ].map((stat) => (
-            <div key={stat.label} className="text-center lg:text-left">
-              <p className="lp-hero-stat-value">{stat.value}</p>
-              <p className="mt-1 text-sm text-muted-foreground">{stat.label}</p>
+          {HERO_STATS.map((stat) => (
+            <div key={stat.label} className="flex items-start gap-3 justify-center lg:justify-start">
+              <span
+                className="lp-stat-icon"
+                style={{
+                  background: `hsl(${stat.hue} 85% 95%)`,
+                  color: `hsl(${stat.hue} 65% 42%)`,
+                }}
+              >
+                <stat.icon className="h-4 w-4" />
+              </span>
+              <div className="text-left">
+                <p className="lp-hero-stat-value">{stat.value}</p>
+                <p className="mt-0.5 text-sm text-muted-foreground">{stat.label}</p>
+              </div>
             </div>
           ))}
         </div>
