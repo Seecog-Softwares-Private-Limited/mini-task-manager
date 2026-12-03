@@ -30,6 +30,7 @@ function ensureStylesInjected() {
     .${POPOVER_CLASS} {
       position: fixed;
       z-index: 2147483000;
+      pointer-events: auto;
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 6px;
@@ -113,10 +114,28 @@ export function registerPremiumColorButton(editor: TinyMceEditorType) {
   let popoverEl: HTMLDivElement | null = null;
   let closeListenersAttached = false;
 
+  function setEditAreaInert(inert: boolean) {
+    // Any element containing an <iframe> gets promoted to its own compositing
+    // layer that intercepts hit-testing as a unit. Disabling pointer-events on
+    // a descendant just makes the browser fall back to the next enabled
+    // ANCESTOR within that layer — confirmed by chasing this up through
+    // .tox-edit-area, .tox-sidebar-wrap, and .tox-tinymce itself, and still
+    // landing on the task-detail dialog that wraps the whole editor (also
+    // promoted, since it transitively contains the same iframe). Walking up
+    // one selector at a time doesn't terminate; disabling the entire page
+    // does. The popover opts back in with pointer-events: auto (set where
+    // it's created), which — per the CSS spec — overrides the inherited
+    // `none` for itself and its own children regardless of what's disabled
+    // above it. The "Text color" button can no longer toggle the popover
+    // closed while it's open as a result; outside-click and Escape still do.
+    document.body.style.pointerEvents = inert ? "none" : "";
+  }
+
   function closePopover() {
     if (popoverEl) {
       popoverEl.remove();
       popoverEl = null;
+      setEditAreaInert(false);
     }
   }
 
@@ -254,6 +273,7 @@ export function registerPremiumColorButton(editor: TinyMceEditorType) {
       const dialogAncestor = btn.closest("dialog");
       (dialogAncestor ?? document.body).appendChild(pop);
       popoverEl = pop;
+      setEditAreaInert(true);
 
       const popRect = pop.getBoundingClientRect();
       let top = rect.bottom + 6;
