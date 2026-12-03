@@ -47,7 +47,7 @@ export function SubtaskDescriptionEditor({
       content_css: isDark ? "dark" : "default",
       plugins: "lists link autolink code",
       toolbar:
-        "undo redo | bold italic underline strikethrough | bullist numlist | link unlink | removeformat | code",
+        "undo redo | bold italic underline strikethrough forecolor | bullist numlist | link unlink | removeformat | code",
       block_formats: "Paragraph=p; Heading 2=h2; Heading 3=h3",
       placeholder: "Add a description…",
       link_default_target: "_blank",
