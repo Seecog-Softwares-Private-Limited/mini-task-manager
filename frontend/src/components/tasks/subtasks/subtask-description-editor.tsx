@@ -5,6 +5,7 @@ import { Editor } from "@tinymce/tinymce-react";
 import type { Editor as TinyMceEditorType } from "tinymce";
 import { useTheme } from "next-themes";
 import { cn } from "@/lib/utils";
+import { registerPremiumColorButton } from "@/lib/tinymce-color-picker";
 
 const TINYMCE_VERSION = "7.6.1";
 const TINYMCE_SCRIPT = `https://cdn.jsdelivr.net/npm/tinymce@${TINYMCE_VERSION}/tinymce.min.js`;
@@ -47,7 +48,7 @@ export function SubtaskDescriptionEditor({
       content_css: isDark ? "dark" : "default",
       plugins: "lists link autolink code",
       toolbar:
-        "undo redo | bold italic underline strikethrough forecolor | bullist numlist | link unlink | removeformat | code",
+        "undo redo | bold italic underline strikethrough premiumforecolor | bullist numlist | link unlink | removeformat | code",
       block_formats: "Paragraph=p; Heading 2=h2; Heading 3=h3",
       placeholder: "Add a description…",
       link_default_target: "_blank",
@@ -64,6 +65,7 @@ export function SubtaskDescriptionEditor({
         }
       `,
       setup(editor: TinyMceEditorType) {
+        registerPremiumColorButton(editor);
         editor.on("paste", (e: ClipboardEvent) => {
           onPasteRef.current?.(e);
         });
