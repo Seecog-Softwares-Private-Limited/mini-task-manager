@@ -22,25 +22,6 @@ export const PREMIUM_TEXT_COLORS: Array<{ label: string; hex: string }> = [
 const STYLE_ID = "premium-color-picker-styles";
 const POPOVER_CLASS = "premium-color-popover";
 
-// Hue columns × lightness rows for the "any color" spectrum grid — a tint-to-shade
-// field (light at top, vivid in the middle, dark at bottom) spanning the full hue
-// wheel, rather than just the 11 curated tones above.
-const SPECTRUM_HUES = [0, 30, 60, 90, 150, 180, 210, 240, 270, 300, 330];
-const SPECTRUM_LIGHTNESS = [90, 78, 64, 50, 36, 22];
-const SPECTRUM_SATURATION = 68;
-
-function hslToHex(h: number, s: number, l: number): string {
-  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
-  const f = (n: number) => {
-    const k = (n + h / 30) % 12;
-    const color = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
-    return Math.round(255 * color)
-      .toString(16)
-      .padStart(2, "0");
-  };
-  return `#${f(0)}${f(8)}${f(4)}`;
-}
-
 function ensureStylesInjected() {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement("style");
@@ -55,21 +36,11 @@ function ensureStylesInjected() {
       background: var(--pcp-bg, #ffffff);
       border: 1px solid var(--pcp-border, rgba(0,0,0,0.08));
       box-shadow: 0 12px 32px -8px rgba(0,0,0,0.28), 0 2px 8px rgba(0,0,0,0.08);
-      width: 220px;
-      max-height: calc(100vh - 32px);
-      overflow-y: auto;
     }
     .pcp-view {
       display: grid;
       grid-template-columns: repeat(4, 1fr);
       gap: 6px;
-    }
-    .pcp-section-label {
-      grid-column: 1 / -1;
-      font-size: 11px;
-      font-weight: 500;
-      color: var(--pcp-default-fg, #8a8a86);
-      margin: 6px 0 -2px;
     }
     .${POPOVER_CLASS}[data-theme="dark"] {
       --pcp-bg: #262626;
@@ -123,28 +94,26 @@ function ensureStylesInjected() {
     .${POPOVER_CLASS} button.pcp-default:hover {
       filter: brightness(0.95);
     }
-    .pcp-spectrum-grid {
-      grid-column: 1 / -1;
-      display: grid;
-      grid-template-columns: repeat(${SPECTRUM_HUES.length}, 1fr);
-      gap: 2px;
-    }
-    .${POPOVER_CLASS} button.pcp-spectrum-cell {
+    .${POPOVER_CLASS} input.pcp-custom {
       all: unset;
       box-sizing: border-box;
-      width: 100%;
-      aspect-ratio: 1;
+      width: 34px;
+      height: 34px;
+      border-radius: 10px;
       cursor: pointer;
-      transition: transform 0.08s ease;
+      border: 1px solid rgba(0,0,0,0.08);
+      padding: 0;
     }
-    .${POPOVER_CLASS} button.pcp-spectrum-cell:first-child {
-      border-radius: 4px 0 0 0;
+    .${POPOVER_CLASS} input.pcp-custom::-webkit-color-swatch-wrapper {
+      padding: 0;
+      border-radius: 9px;
     }
-    .${POPOVER_CLASS} button.pcp-spectrum-cell:hover {
-      transform: scale(1.15);
-      position: relative;
-      z-index: 1;
-      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
+    .${POPOVER_CLASS} input.pcp-custom::-webkit-color-swatch {
+      border: none;
+      border-radius: 9px;
+    }
+    .${POPOVER_CLASS} input.pcp-custom:hover {
+      transform: scale(1.08);
     }
   `;
   document.head.appendChild(style);
@@ -165,6 +134,7 @@ function closestColorLabel(hex: string): string {
  */
 export function registerPremiumColorButton(editor: TinyMceEditorType) {
   let popoverEl: HTMLDivElement | null = null;
+  let inertWatchdog: MutationObserver | null = null;
   let closeListenersAttached = false;
 
   function setEditAreaInert(inert: boolean) {
@@ -186,6 +156,8 @@ export function registerPremiumColorButton(editor: TinyMceEditorType) {
 
   function closePopover() {
     if (popoverEl) {
+      inertWatchdog?.disconnect();
+      inertWatchdog = null;
       popoverEl.remove();
       popoverEl = null;
       setEditAreaInert(false);
@@ -283,8 +255,15 @@ export function registerPremiumColorButton(editor: TinyMceEditorType) {
       // swatch's click handler runs, so mceApplyTextcolor would have no
       // selection left to color. Prevent that default so the iframe keeps
       // focus and its selection throughout the click — the same technique
-      // TinyMCE's own toolbar buttons rely on.
-      pop.addEventListener("mousedown", (e) => e.preventDefault());
+      // TinyMCE's own toolbar buttons rely on. Exempt the native color input:
+      // it needs the real focus a mousedown grants to open the OS picker, and
+      // (being inside this tox-tinymce-aux-classed popover) a focus landing on
+      // it is already recognized as "inside the editor's UI" and won't trigger
+      // the host dialog's outside-focus dismiss.
+      pop.addEventListener("mousedown", (e) => {
+        if ((e.target as HTMLElement).tagName === "INPUT") return;
+        e.preventDefault();
+      });
 
       function positionPopover() {
         const popRect = pop.getBoundingClientRect();
@@ -337,47 +316,54 @@ export function registerPremiumColorButton(editor: TinyMceEditorType) {
         view.appendChild(swatch);
       }
 
-      // Any-color spectrum grid shown inline below the curated swatches,
-      // rather than behind a toggle button that swaps the popover's content
-      // without itself applying a color — every clickable cell in this
-      // popover now goes straight through applyColor()+closePopover(), the
-      // same path already proven to keep the host task-detail panel happy.
-      // (An earlier toggle-button version, and before that a native OS
-      // <input type="color"> picker, both intermittently caused the panel
-      // to close mid-pick; the one thing they had in common was a click that
-      // didn't itself apply a color.)
-      const spectrumLabel = document.createElement("div");
-      spectrumLabel.className = "pcp-section-label";
-      spectrumLabel.textContent = "Any color";
-      view.appendChild(spectrumLabel);
-
-      const spectrumGrid = document.createElement("div");
-      spectrumGrid.className = "pcp-spectrum-grid";
-      for (const lightness of SPECTRUM_LIGHTNESS) {
-        for (const hue of SPECTRUM_HUES) {
-          const hex = hslToHex(hue, SPECTRUM_SATURATION, lightness);
-          const cell = document.createElement("button");
-          cell.type = "button";
-          cell.className = "pcp-spectrum-cell";
-          cell.style.background = hex;
-          cell.setAttribute("aria-label", hex);
-          cell.addEventListener("click", () => {
-            applyColor(hex);
-            closePopover();
-          });
-          spectrumGrid.appendChild(cell);
-        }
-      }
-      view.appendChild(spectrumGrid);
+      // Native OS color picker for "any color" — picked over a custom
+      // gradient grid. A real native <input type="color"> moves actual DOM
+      // focus to itself when clicked (required for the browser to open its
+      // picker UI), which previously got treated as focus leaving the host
+      // task-detail dialog, closing it. Fixed by keeping the input a
+      // descendant of this tox-tinymce-aux-classed popover (already
+      // recognized as "inside the editor's UI" by isTinyMceUiTarget) and
+      // exempting it from the popover's mousedown preventDefault above.
+      const customInput = document.createElement("input");
+      customInput.type = "color";
+      customInput.className = "pcp-custom";
+      customInput.title = "Custom color";
+      customInput.setAttribute("aria-label", "Custom color");
+      customInput.value = /^#[0-9a-f]{6}$/i.test(currentColor) ? currentColor : "#000000";
+      // "input" fires continuously while the user drags inside the native
+      // picker — apply live so they can preview, but don't close the popover
+      // until "change" (fired once the picker itself closes on confirm).
+      customInput.addEventListener("input", () => applyColor(customInput.value));
+      customInput.addEventListener("change", () => {
+        applyColor(customInput.value);
+        closePopover();
+      });
+      view.appendChild(customInput);
 
       // Append inside the nearest <dialog> ancestor when the editor lives in
       // one (native <dialog> renders in the browser's top layer — a plain
       // document.body child, however high its z-index, can never stack
       // above it) so the popover isn't visually trapped behind the dialog.
       const dialogAncestor = btn.closest("dialog");
-      (dialogAncestor ?? document.body).appendChild(pop);
+      const popoverParent = dialogAncestor ?? document.body;
+      popoverParent.appendChild(pop);
       popoverEl = pop;
       setEditAreaInert(true);
+
+      // Safety net: if the popover's own DOM node is ever removed by
+      // something other than closePopover() (e.g. the host dialog unmounting
+      // the whole editor while this popover is open), restore pointer-events
+      // on <body> anyway — otherwise the "inert" toggle above gets stuck on
+      // "none" forever, silently freezing the rest of the page.
+      inertWatchdog = new MutationObserver(() => {
+        if (popoverEl && !popoverParent.contains(popoverEl)) {
+          popoverEl = null;
+          inertWatchdog?.disconnect();
+          inertWatchdog = null;
+          setEditAreaInert(false);
+        }
+      });
+      inertWatchdog.observe(popoverParent, { childList: true });
       positionPopover();
     },
   });
