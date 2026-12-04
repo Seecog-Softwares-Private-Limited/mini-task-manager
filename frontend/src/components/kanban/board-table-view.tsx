@@ -2,11 +2,11 @@
 
 import { cn } from "@/lib/utils";
 import { stripHtmlToPlainText } from "@/lib/project-description-plain";
-import type { Task, WorkflowStatus } from "@/types/api";
+import type { WorkflowStatus } from "@/types/api";
 import type { AssigneeMap, SubtaskInfo } from "./kanban-board";
+import type { TaskCardTask } from "./task-card";
 import type { BoardPermissions } from "@/hooks/use-board-permissions";
 import { Avatar, AvatarFallback, AvatarImage } from "@/components/ui/avatar";
-import { Badge } from "@/components/ui/badge";
 import {
   Tooltip,
   TooltipContent,
@@ -17,7 +17,6 @@ import {
   Calendar,
   Hash,
   AlertCircle,
-  Zap,
   GitBranch,
   CheckSquare2,
   Inbox,
@@ -25,28 +24,50 @@ import {
 } from "lucide-react";
 import { isRecurringTask, recurrenceTypeColumnLabel } from "@/lib/recurrence-display";
 
-const PRIORITY_CONFIG: Record<string, { color: string; bg: string; label: string }> = {
-  CRITICAL: { color: "text-purple-600 dark:text-purple-400", bg: "bg-purple-500", label: "Critical" },
-  HIGH: { color: "text-red-600 dark:text-red-400", bg: "bg-red-500", label: "High" },
-  MEDIUM: { color: "text-amber-600 dark:text-amber-400", bg: "bg-amber-500", label: "Medium" },
-  LOW: { color: "text-emerald-600 dark:text-emerald-400", bg: "bg-emerald-500", label: "Low" },
+// Same soft-tinted chip palette as the kanban card's priority badge, so the
+// table and card views read as the same design system rather than two apps.
+const PRIORITY_CONFIG: Record<string, { dot: string; badgeBg: string; badgeText: string; label: string }> = {
+  CRITICAL: {
+    dot: "bg-violet-600 dark:bg-violet-400",
+    badgeBg: "bg-violet-500/[0.09]",
+    badgeText: "text-violet-900 dark:text-violet-100",
+    label: "Critical",
+  },
+  HIGH: {
+    dot: "bg-rose-500 dark:bg-rose-400",
+    badgeBg: "bg-rose-500/[0.09]",
+    badgeText: "text-rose-900 dark:text-rose-100",
+    label: "High",
+  },
+  MEDIUM: {
+    dot: "bg-amber-500 dark:bg-amber-400",
+    badgeBg: "bg-amber-500/[0.14]",
+    badgeText: "text-amber-950 dark:text-amber-50",
+    label: "Medium",
+  },
+  LOW: {
+    dot: "bg-emerald-500 dark:bg-emerald-400",
+    badgeBg: "bg-emerald-500/[0.09]",
+    badgeText: "text-emerald-900 dark:text-emerald-100",
+    label: "Low",
+  },
 };
 
-const STATUS_DOT_COLORS = [
-  "bg-blue-500",
-  "bg-amber-500",
-  "bg-purple-500",
-  "bg-emerald-500",
-  "bg-red-500",
-  "bg-cyan-500",
+const STATUS_CHIP_COLORS = [
+  { dot: "bg-blue-500", badgeBg: "bg-blue-500/[0.09]", badgeText: "text-blue-900 dark:text-blue-100" },
+  { dot: "bg-amber-500", badgeBg: "bg-amber-500/[0.14]", badgeText: "text-amber-950 dark:text-amber-50" },
+  { dot: "bg-purple-500", badgeBg: "bg-purple-500/[0.09]", badgeText: "text-purple-900 dark:text-purple-100" },
+  { dot: "bg-emerald-500", badgeBg: "bg-emerald-500/[0.09]", badgeText: "text-emerald-900 dark:text-emerald-100" },
+  { dot: "bg-red-500", badgeBg: "bg-red-500/[0.09]", badgeText: "text-red-900 dark:text-red-100" },
+  { dot: "bg-cyan-500", badgeBg: "bg-cyan-500/[0.09]", badgeText: "text-cyan-900 dark:text-cyan-100" },
 ];
 
 interface BoardTableViewProps {
-  tasks: Task[];
+  tasks: TaskCardTask[];
   statuses: WorkflowStatus[];
   assigneeMap?: AssigneeMap;
   subtaskMap?: Record<string, SubtaskInfo>;
-  onTaskClick?: (task: Task) => void;
+  onTaskClick?: (task: TaskCardTask) => void;
   isSelectionMode?: boolean;
   selectedIds?: Set<string>;
   onToggleSelect?: (taskId: string) => void;
@@ -82,24 +103,24 @@ export function BoardTableView({
 
   return (
     <TooltipProvider delayDuration={200}>
-      <div className={cn("rounded-xl border overflow-hidden", className)}>
+      <div className={cn("rounded-2xl border border-border/55 bg-card shadow-sm overflow-hidden", className)}>
         <div className="overflow-x-auto">
           <table className="w-full text-sm">
             <thead>
-              <tr className="border-b bg-muted/30">
+              <tr className="border-b border-border/55 bg-muted/40">
                 {isSelectionMode && (
-                  <th className="w-10 py-3 px-3">
+                  <th className="w-10 py-3.5 px-3">
                     <span className="sr-only">Select</span>
                   </th>
                 )}
-                <th className="text-left font-semibold text-muted-foreground text-xs py-3 px-4 w-[30%]">Task</th>
-                <th className="text-left font-semibold text-muted-foreground text-xs py-3 px-4">Type</th>
-                <th className="text-left font-semibold text-muted-foreground text-xs py-3 px-4">Status</th>
-                <th className="text-left font-semibold text-muted-foreground text-xs py-3 px-4">Priority</th>
-                <th className="text-left font-semibold text-muted-foreground text-xs py-3 px-4">Assignee</th>
-                <th className="text-left font-semibold text-muted-foreground text-xs py-3 px-4">Due Date</th>
-                <th className="text-center font-semibold text-muted-foreground text-xs py-3 px-4 w-16">SP</th>
-                <th className="text-center font-semibold text-muted-foreground text-xs py-3 px-4 w-20">Subtasks</th>
+                <th className="text-left font-semibold text-muted-foreground text-xs tracking-wide py-3.5 px-4 w-[30%]">Task</th>
+                <th className="text-left font-semibold text-muted-foreground text-xs tracking-wide py-3.5 px-4">Type</th>
+                <th className="text-left font-semibold text-muted-foreground text-xs tracking-wide py-3.5 px-4">Status</th>
+                <th className="text-left font-semibold text-muted-foreground text-xs tracking-wide py-3.5 px-4">Priority</th>
+                <th className="text-left font-semibold text-muted-foreground text-xs tracking-wide py-3.5 px-4">Assignee</th>
+                <th className="text-left font-semibold text-muted-foreground text-xs tracking-wide py-3.5 px-4">Due Date</th>
+                <th className="text-center font-semibold text-muted-foreground text-xs tracking-wide py-3.5 px-4 w-16">SP</th>
+                <th className="text-center font-semibold text-muted-foreground text-xs tracking-wide py-3.5 px-4 w-20">Subtasks</th>
               </tr>
             </thead>
             <tbody>
@@ -109,7 +130,19 @@ export function BoardTableView({
                 const statusIdx = statuses.findIndex((s) => s.id === task.statusId);
                 const assignee = task.assigneeId ? assigneeMap?.[task.assigneeId] : null;
                 const isOverdue = task.dueDate && new Date(task.dueDate) < new Date();
-                const sub = subtaskMap?.[task.id];
+                // subtaskMap only covers parentTaskId-based child tasks; most
+                // tasks carry their checklist subtasks via checklistTotal/
+                // checklistCompleted (or the embedded subtasks array) instead,
+                // same fallback chain as the kanban card uses.
+                const subTotal =
+                  subtaskMap?.[task.id]?.total ??
+                  task.checklistTotal ??
+                  (Array.isArray(task.subtasks) ? task.subtasks.length : 0);
+                const subCompleted =
+                  subtaskMap?.[task.id]?.completed ??
+                  task.checklistCompleted ??
+                  (Array.isArray(task.subtasks) ? task.subtasks.filter((s) => s.completed).length : 0);
+                const sub = subTotal > 0 ? { total: subTotal, completed: subCompleted } : null;
                 const isSelected = selectedIds?.has(task.id);
 
                 return (
@@ -123,7 +156,7 @@ export function BoardTableView({
                       }
                     }}
                     className={cn(
-                      "border-b last:border-0 hover:bg-muted/30 cursor-pointer transition-colors group",
+                      "border-b border-border/40 last:border-0 hover:bg-muted/40 hover:shadow-[inset_0_0_0_1px_rgba(0,0,0,0.03)] cursor-pointer transition-colors group",
                       isSelected && "bg-primary/[0.03] hover:bg-primary/[0.06]"
                     )}
                   >
@@ -151,7 +184,7 @@ export function BoardTableView({
                     {/* Task */}
                     <td className="py-3 px-4">
                       <div className="flex items-center gap-2.5">
-                        <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", priority.bg)} />
+                        <span className={cn("h-1.5 w-1.5 rounded-full shrink-0", priority.dot)} />
                         <div className="min-w-0">
                           <p className="line-clamp-2 text-[14px] font-semibold leading-[1.35] tracking-[-0.01em] group-hover:text-primary transition-colors duration-200">
                             {stripHtmlToPlainText(task.title) || "Untitled"}
@@ -179,16 +212,33 @@ export function BoardTableView({
 
                     {/* Status */}
                     <td className="py-3 px-4">
-                      <Badge variant="outline" className="text-[11px] font-medium gap-1.5">
-                        <span className={cn("h-1.5 w-1.5 rounded-full", STATUS_DOT_COLORS[statusIdx >= 0 ? statusIdx % STATUS_DOT_COLORS.length : 0])} />
-                        {status?.name ?? "—"}
-                      </Badge>
+                      {(() => {
+                        const statusChip = STATUS_CHIP_COLORS[statusIdx >= 0 ? statusIdx % STATUS_CHIP_COLORS.length : 0];
+                        return (
+                          <span
+                            className={cn(
+                              "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
+                              statusChip.badgeBg,
+                              statusChip.badgeText
+                            )}
+                          >
+                            <span className={cn("h-1.5 w-1.5 rounded-full", statusChip.dot)} />
+                            {status?.name ?? "—"}
+                          </span>
+                        );
+                      })()}
                     </td>
 
                     {/* Priority */}
                     <td className="py-3 px-4">
-                      <span className="inline-flex items-center gap-1.5 text-xs font-medium">
-                        <span className={cn("h-2 w-2 rounded-full", priority.bg)} />
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1.5 rounded-full px-2.5 py-1 text-[11px] font-medium",
+                          priority.badgeBg,
+                          priority.badgeText
+                        )}
+                      >
+                        <span className={cn("h-1.5 w-1.5 rounded-full", priority.dot)} />
                         {priority.label}
                       </span>
                     </td>
@@ -230,11 +280,11 @@ export function BoardTableView({
                     {/* Story points */}
                     <td className="py-3 px-4 text-center">
                       {task.storyPoints != null && task.storyPoints > 0 ? (
-                        <span className="inline-flex items-center gap-0.5 text-xs text-muted-foreground">
+                        <span className="inline-flex items-center gap-1 rounded-full bg-muted/60 px-2 py-0.5 text-[11px] font-medium text-muted-foreground">
                           <Hash className="h-3 w-3" />{task.storyPoints}
                         </span>
                       ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
+                        <span className="text-xs text-muted-foreground/60">—</span>
                       )}
                     </td>
 
@@ -244,8 +294,10 @@ export function BoardTableView({
                         <Tooltip>
                           <TooltipTrigger asChild>
                             <span className={cn(
-                              "inline-flex items-center gap-1 text-xs font-medium",
-                              sub.completed === sub.total ? "text-emerald-600 dark:text-emerald-400" : "text-muted-foreground"
+                              "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-[11px] font-medium",
+                              sub.completed === sub.total
+                                ? "bg-emerald-500/[0.09] text-emerald-900 dark:text-emerald-100"
+                                : "bg-muted/60 text-muted-foreground"
                             )}>
                               <GitBranch className="h-3 w-3" />
                               {sub.completed}/{sub.total}
@@ -256,7 +308,7 @@ export function BoardTableView({
                           </TooltipContent>
                         </Tooltip>
                       ) : (
-                        <span className="text-xs text-muted-foreground">—</span>
+                        <span className="text-xs text-muted-foreground/60">—</span>
                       )}
                     </td>
                   </tr>
