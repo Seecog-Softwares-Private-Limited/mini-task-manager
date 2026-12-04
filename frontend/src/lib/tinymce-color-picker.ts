@@ -22,6 +22,25 @@ export const PREMIUM_TEXT_COLORS: Array<{ label: string; hex: string }> = [
 const STYLE_ID = "premium-color-picker-styles";
 const POPOVER_CLASS = "premium-color-popover";
 
+// Hue columns × lightness rows for the "any color" spectrum grid — a tint-to-shade
+// field (light at top, vivid in the middle, dark at bottom) spanning the full hue
+// wheel, rather than just the 11 curated tones above.
+const SPECTRUM_HUES = [0, 30, 60, 90, 150, 180, 210, 240, 270, 300, 330];
+const SPECTRUM_LIGHTNESS = [90, 78, 64, 50, 36, 22];
+const SPECTRUM_SATURATION = 68;
+
+function hslToHex(h: number, s: number, l: number): string {
+  const a = (s / 100) * Math.min(l / 100, 1 - l / 100);
+  const f = (n: number) => {
+    const k = (n + h / 30) % 12;
+    const color = l / 100 - a * Math.max(-1, Math.min(k - 3, 9 - k, 1));
+    return Math.round(255 * color)
+      .toString(16)
+      .padStart(2, "0");
+  };
+  return `#${f(0)}${f(8)}${f(4)}`;
+}
+
 function ensureStylesInjected() {
   if (document.getElementById(STYLE_ID)) return;
   const style = document.createElement("style");
@@ -31,15 +50,26 @@ function ensureStylesInjected() {
       position: fixed;
       z-index: 2147483000;
       pointer-events: auto;
-      display: grid;
-      grid-template-columns: repeat(4, 1fr);
-      gap: 6px;
       padding: 10px;
       border-radius: 14px;
       background: var(--pcp-bg, #ffffff);
       border: 1px solid var(--pcp-border, rgba(0,0,0,0.08));
       box-shadow: 0 12px 32px -8px rgba(0,0,0,0.28), 0 2px 8px rgba(0,0,0,0.08);
-      width: 176px;
+      width: 220px;
+      max-height: calc(100vh - 32px);
+      overflow-y: auto;
+    }
+    .pcp-view {
+      display: grid;
+      grid-template-columns: repeat(4, 1fr);
+      gap: 6px;
+    }
+    .pcp-section-label {
+      grid-column: 1 / -1;
+      font-size: 11px;
+      font-weight: 500;
+      color: var(--pcp-default-fg, #8a8a86);
+      margin: 6px 0 -2px;
     }
     .${POPOVER_CLASS}[data-theme="dark"] {
       --pcp-bg: #262626;
@@ -92,6 +122,29 @@ function ensureStylesInjected() {
     }
     .${POPOVER_CLASS} button.pcp-default:hover {
       filter: brightness(0.95);
+    }
+    .pcp-spectrum-grid {
+      grid-column: 1 / -1;
+      display: grid;
+      grid-template-columns: repeat(${SPECTRUM_HUES.length}, 1fr);
+      gap: 2px;
+    }
+    .${POPOVER_CLASS} button.pcp-spectrum-cell {
+      all: unset;
+      box-sizing: border-box;
+      width: 100%;
+      aspect-ratio: 1;
+      cursor: pointer;
+      transition: transform 0.08s ease;
+    }
+    .${POPOVER_CLASS} button.pcp-spectrum-cell:first-child {
+      border-radius: 4px 0 0 0;
+    }
+    .${POPOVER_CLASS} button.pcp-spectrum-cell:hover {
+      transform: scale(1.15);
+      position: relative;
+      z-index: 1;
+      box-shadow: 0 2px 6px rgba(0,0,0,0.35);
     }
   `;
   document.head.appendChild(style);
@@ -233,6 +286,24 @@ export function registerPremiumColorButton(editor: TinyMceEditorType) {
       // TinyMCE's own toolbar buttons rely on.
       pop.addEventListener("mousedown", (e) => e.preventDefault());
 
+      function positionPopover() {
+        const popRect = pop.getBoundingClientRect();
+        let top = rect.bottom + 6;
+        let left = rect.left;
+        if (left + popRect.width > window.innerWidth - 8) {
+          left = Math.max(8, window.innerWidth - popRect.width - 8);
+        }
+        if (top + popRect.height > window.innerHeight - 8) {
+          top = Math.max(8, rect.top - popRect.height - 6);
+        }
+        pop.style.top = `${top}px`;
+        pop.style.left = `${left}px`;
+      }
+
+      const view = document.createElement("div");
+      view.className = "pcp-view";
+      pop.appendChild(view);
+
       const defaultBtn = document.createElement("button");
       defaultBtn.type = "button";
       defaultBtn.className = "pcp-default";
@@ -241,7 +312,7 @@ export function registerPremiumColorButton(editor: TinyMceEditorType) {
         applyColor("");
         closePopover();
       });
-      pop.appendChild(defaultBtn);
+      view.appendChild(defaultBtn);
 
       for (const { label, hex } of PREMIUM_TEXT_COLORS) {
         const swatch = document.createElement("button");
@@ -263,8 +334,41 @@ export function registerPremiumColorButton(editor: TinyMceEditorType) {
           applyColor(hex);
           closePopover();
         });
-        pop.appendChild(swatch);
+        view.appendChild(swatch);
       }
+
+      // Any-color spectrum grid shown inline below the curated swatches,
+      // rather than behind a toggle button that swaps the popover's content
+      // without itself applying a color — every clickable cell in this
+      // popover now goes straight through applyColor()+closePopover(), the
+      // same path already proven to keep the host task-detail panel happy.
+      // (An earlier toggle-button version, and before that a native OS
+      // <input type="color"> picker, both intermittently caused the panel
+      // to close mid-pick; the one thing they had in common was a click that
+      // didn't itself apply a color.)
+      const spectrumLabel = document.createElement("div");
+      spectrumLabel.className = "pcp-section-label";
+      spectrumLabel.textContent = "Any color";
+      view.appendChild(spectrumLabel);
+
+      const spectrumGrid = document.createElement("div");
+      spectrumGrid.className = "pcp-spectrum-grid";
+      for (const lightness of SPECTRUM_LIGHTNESS) {
+        for (const hue of SPECTRUM_HUES) {
+          const hex = hslToHex(hue, SPECTRUM_SATURATION, lightness);
+          const cell = document.createElement("button");
+          cell.type = "button";
+          cell.className = "pcp-spectrum-cell";
+          cell.style.background = hex;
+          cell.setAttribute("aria-label", hex);
+          cell.addEventListener("click", () => {
+            applyColor(hex);
+            closePopover();
+          });
+          spectrumGrid.appendChild(cell);
+        }
+      }
+      view.appendChild(spectrumGrid);
 
       // Append inside the nearest <dialog> ancestor when the editor lives in
       // one (native <dialog> renders in the browser's top layer — a plain
@@ -274,18 +378,7 @@ export function registerPremiumColorButton(editor: TinyMceEditorType) {
       (dialogAncestor ?? document.body).appendChild(pop);
       popoverEl = pop;
       setEditAreaInert(true);
-
-      const popRect = pop.getBoundingClientRect();
-      let top = rect.bottom + 6;
-      let left = rect.left;
-      if (left + popRect.width > window.innerWidth - 8) {
-        left = Math.max(8, window.innerWidth - popRect.width - 8);
-      }
-      if (top + popRect.height > window.innerHeight - 8) {
-        top = Math.max(8, rect.top - popRect.height - 6);
-      }
-      pop.style.top = `${top}px`;
-      pop.style.left = `${left}px`;
+      positionPopover();
     },
   });
 }
