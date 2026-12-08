@@ -104,7 +104,7 @@ export function SidebarWorkspaceSwitcher({ collapsed }: { collapsed: boolean }) 
                 onClick={() => handleSelect(org.id)}
                 className={cn(
                   "flex w-full items-center gap-2.5 rounded-lg px-2 py-2 text-left transition-colors hover:bg-muted/60",
-                  isActive && "bg-violet-500/[0.08]"
+                  isActive && "bg-sky-500/[0.08]"
                 )}
               >
                 <WorkspaceThumb workspace={org} size="md" active={isActive} />
@@ -115,7 +115,7 @@ export function SidebarWorkspaceSwitcher({ collapsed }: { collapsed: boolean }) 
                   ) : null}
                 </div>
                 {isActive ? (
-                  <Check className="h-4 w-4 shrink-0 text-violet-600 dark:text-violet-400" />
+                  <Check className="h-4 w-4 shrink-0 text-sky-600 dark:text-sky-400" />
                 ) : null}
               </button>
             );
@@ -143,7 +143,7 @@ export function SidebarWorkspaceSwitcher({ collapsed }: { collapsed: boolean }) 
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex w-full justify-center rounded-xl p-1 transition-colors hover:bg-violet-500/[0.06]"
+              className="flex w-full justify-center rounded-xl p-1 transition-colors hover:bg-sky-500/[0.06]"
               aria-label="Switch workspace"
               title={currentOrg?.name ?? "Select workspace"}
             >
@@ -171,7 +171,7 @@ export function SidebarWorkspaceSwitcher({ collapsed }: { collapsed: boolean }) 
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="flex w-full items-center gap-2 rounded-xl border border-border/55 bg-card/70 px-2.5 py-2 text-left transition-colors hover:border-violet-500/30 hover:bg-violet-500/[0.04]"
+            className="flex w-full items-center gap-2 rounded-xl border border-border/55 bg-card/70 px-2.5 py-2 text-left transition-colors hover:border-sky-500/30 hover:bg-sky-500/[0.04]"
             aria-label={
               currentOrg
                 ? `Current workspace: ${currentOrg.name}. Switch workspace.`

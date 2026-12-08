@@ -18,7 +18,6 @@ import { Toaster } from "@/components/ui/toaster";
 import { SessionExpiredModal } from "@/components/session-expired-modal";
 import { UpgradeModal } from "@/components/upgrade-modal";
 import { UpgradePlanModalProvider } from "@/context/upgrade-plan-modal-context";
-import { OnboardingFlow } from "@/components/onboarding/onboarding-flow";
 import { FirstTimeOnboardingGate } from "@/components/onboarding/first-time-onboarding-gate";
 
 export function Providers({ children }: { children: React.ReactNode }) {
@@ -65,7 +64,6 @@ export function Providers({ children }: { children: React.ReactNode }) {
                         {children}
                         <UpgradeModal />
                         <FirstTimeOnboardingGate />
-                        <OnboardingFlow />
                       </NotificationsProvider>
                     </OnboardingProvider>
                   </FirstTimeOnboardingProvider>

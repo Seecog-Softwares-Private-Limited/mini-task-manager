@@ -59,15 +59,15 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, visibleNav }: Si
           "group relative flex items-center gap-2.5 rounded-lg py-2 text-[13px] transition-all duration-200 ease-out",
           collapsed ? "justify-center px-2" : "pl-3 pr-3",
           isActive
-            ? "bg-violet-500/[0.11] font-semibold text-violet-800 dark:bg-violet-500/15 dark:text-violet-200"
-            : "font-medium text-muted-foreground hover:bg-violet-500/[0.06] hover:text-foreground"
+            ? "bg-sky-500/[0.11] font-semibold text-sky-800 dark:bg-sky-500/15 dark:text-sky-200"
+            : "font-medium text-muted-foreground hover:bg-sky-500/[0.06] hover:text-foreground"
         )}
         aria-current={isActive ? "page" : undefined}
         title={collapsed ? item.label : undefined}
       >
         {isActive && !collapsed && (
           <span
-            className="absolute bottom-1.5 left-0 top-1.5 w-[3px] rounded-r-full bg-violet-500 shadow-[0_0_10px_rgba(139,92,246,0.55)]"
+            className="absolute bottom-1.5 left-0 top-1.5 w-[3px] rounded-r-full bg-sky-500 shadow-[0_0_10px_rgba(14,165,233,0.55)]"
             aria-hidden
           />
         )}
@@ -75,7 +75,7 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, visibleNav }: Si
           className={cn(
             "h-[18px] w-[18px] shrink-0 transition-all duration-200",
             isActive
-              ? "text-violet-600 dark:text-violet-400"
+              ? "text-sky-600 dark:text-sky-400"
               : "text-muted-foreground/75 group-hover:text-foreground/90"
           )}
           aria-hidden

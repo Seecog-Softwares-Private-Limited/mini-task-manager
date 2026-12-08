@@ -25,7 +25,7 @@ export function FeedbackTriggerButton({
         variant="ghost"
         size={showLabel ? "sm" : "icon"}
         className={cn(
-          "relative shrink-0 text-violet-600 hover:bg-violet-500/10 hover:text-violet-700 dark:text-violet-300 dark:hover:text-violet-200",
+          "relative shrink-0 text-sky-600 hover:bg-sky-500/10 hover:text-sky-700 dark:text-sky-300 dark:hover:text-sky-200",
           showLabel && "gap-1.5 px-2.5",
           className
         )}

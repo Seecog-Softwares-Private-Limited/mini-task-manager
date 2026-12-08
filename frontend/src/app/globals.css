@@ -9,32 +9,32 @@
     --sidebar-width-collapsed: 4.5rem;
     --header-height: 3.375rem;
 
-    /* Premium light palette – indigo accent */
+    /* Premium light palette – sky blue accent */
     --background: 0 0% 99%;
     --foreground: 224 71% 4%;
     --card: 0 0% 100%;
     --card-foreground: 224 71% 4%;
-    --primary: 239 84% 67%;
+    --primary: 210 92% 54%;
     --primary-foreground: 0 0% 100%;
     --secondary: 220 14% 96%;
     --secondary-foreground: 224 71% 4%;
     --muted: 220 14% 96%;
     --muted-foreground: 220 9% 46%;
-    --accent: 239 84% 67%;
+    --accent: 210 92% 54%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 72% 51%;
     --destructive-foreground: 0 0% 100%;
     --border: 220 13% 91%;
     --input: 220 13% 91%;
-    --ring: 239 84% 67%;
+    --ring: 210 92% 54%;
     --radius: 0.75rem;
 
     /* Premium extras */
     --success: 142 71% 45%;
     --warning: 38 92% 50%;
     --info: 199 89% 48%;
-    --gradient-start: 239 84% 67%;
-    --gradient-end: 280 72% 60%;
+    --gradient-start: 199 95% 58%;
+    --gradient-end: 221 87% 52%;
 
     /* Status badges – WCAG AA contrast (4.5:1+ for normal text) */
     --status-active-bg: 142 71% 45% / 0.14;
@@ -45,10 +45,10 @@
     /* Plan badges */
     --plan-free-bg: 220 14% 96%;
     --plan-free-fg: 220 9% 46%;
-    --plan-pro-bg: 239 84% 67% / 0.15;
-    --plan-pro-fg: 239 84% 45%;
-    --plan-enterprise-bg: 280 72% 60% / 0.15;
-    --plan-enterprise-fg: 280 72% 45%;
+    --plan-pro-bg: 210 92% 54% / 0.15;
+    --plan-pro-fg: 210 92% 38%;
+    --plan-enterprise-bg: 38 92% 50% / 0.16;
+    --plan-enterprise-fg: 32 90% 36%;
   }
 
   .dark {
@@ -56,34 +56,34 @@
     --foreground: 213 31% 91%;
     --card: 224 50% 8%;
     --card-foreground: 213 31% 91%;
-    --primary: 239 84% 67%;
+    --primary: 210 92% 60%;
     --primary-foreground: 0 0% 100%;
     --secondary: 224 30% 14%;
     --secondary-foreground: 213 31% 91%;
     --muted: 224 30% 14%;
     --muted-foreground: 218 11% 55%;
-    --accent: 239 84% 67%;
+    --accent: 210 92% 60%;
     --accent-foreground: 0 0% 100%;
     --destructive: 0 62% 30%;
     --destructive-foreground: 0 0% 100%;
     --border: 224 30% 16%;
     --input: 224 30% 16%;
-    --ring: 239 70% 60%;
+    --ring: 205 85% 58%;
     --success: 142 71% 45%;
     --warning: 38 92% 50%;
     --info: 199 89% 48%;
-    --gradient-start: 239 84% 67%;
-    --gradient-end: 280 72% 60%;
+    --gradient-start: 199 95% 60%;
+    --gradient-end: 221 87% 58%;
     --status-active-bg: 142 55% 35% / 0.35;
     --status-active-fg: 142 55% 62%;
     --status-archived-bg: 38 85% 40% / 0.35;
     --status-archived-fg: 38 92% 68%;
     --plan-free-bg: 224 30% 14%;
     --plan-free-fg: 218 11% 55%;
-    --plan-pro-bg: 239 84% 67% / 0.25;
-    --plan-pro-fg: 239 84% 75%;
-    --plan-enterprise-bg: 280 72% 60% / 0.25;
-    --plan-enterprise-fg: 280 72% 70%;
+    --plan-pro-bg: 210 92% 60% / 0.25;
+    --plan-pro-fg: 210 92% 76%;
+    --plan-enterprise-bg: 38 92% 55% / 0.25;
+    --plan-enterprise-fg: 38 92% 72%;
   }
 }
 
@@ -335,9 +335,9 @@
     background: linear-gradient(
       118deg,
       rgba(248, 250, 252, 0.9) 0%,
-      rgba(233, 213, 255, 0.18) 24%,
+      rgba(191, 219, 254, 0.22) 24%,
       rgba(186, 230, 253, 0.28) 52%,
-      rgba(199, 210, 254, 0.2) 76%,
+      rgba(147, 197, 253, 0.2) 76%,
       rgba(248, 250, 252, 0.92) 100%
     );
     background-size: 220% 220%;
@@ -350,7 +350,7 @@
       radial-gradient(circle at 10px 10px, rgba(148, 163, 184, 0.2) 2px, transparent 2.5px),
       linear-gradient(rgba(148, 163, 184, 0.14) 1px, transparent 1px),
       linear-gradient(90deg, rgba(148, 163, 184, 0.11) 1px, transparent 1px),
-      linear-gradient(90deg, rgba(99, 102, 241, 0.11) 10px, transparent 10px);
+      linear-gradient(90deg, rgba(56, 148, 236, 0.11) 10px, transparent 10px);
     background-size:
       26px 26px,
       26px 26px,

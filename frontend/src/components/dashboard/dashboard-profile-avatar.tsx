@@ -162,15 +162,15 @@ export function DashboardProfileAvatar({
                 "inline-flex rounded-full transition-[box-shadow,filter] duration-200",
                 size === "lg"
                   ? cn(
-                      "bg-gradient-to-br from-primary/55 via-violet-500/40 to-indigo-600/50 p-[3px]",
-                      "shadow-[0_4px_16px_-4px_rgba(99,102,241,0.45),0_0_0_1px_rgba(255,255,255,0.12)_inset]",
-                      "dark:from-primary/45 dark:via-violet-400/35 dark:to-indigo-500/45",
+                      "bg-gradient-to-br from-primary/55 via-sky-500/40 to-blue-600/50 p-[3px]",
+                      "shadow-[0_4px_16px_-4px_rgba(14,165,233,0.45),0_0_0_1px_rgba(255,255,255,0.12)_inset]",
+                      "dark:from-primary/45 dark:via-sky-400/35 dark:to-blue-500/45",
                       "dark:shadow-[0_6px_22px_-6px_rgba(0,0,0,0.55)]",
-                      "group-hover/avatar:shadow-[0_6px_22px_-4px_rgba(99,102,241,0.5),0_0_0_1px_rgba(255,255,255,0.18)_inset]",
+                      "group-hover/avatar:shadow-[0_6px_22px_-4px_rgba(14,165,233,0.5),0_0_0_1px_rgba(255,255,255,0.18)_inset]",
                       "group-hover/avatar:brightness-[1.02]"
                     )
                   : size === "sidebar"
-                    ? "ring-2 ring-violet-500/15 group-hover/avatar:ring-violet-500/25"
+                    ? "ring-2 ring-sky-500/15 group-hover/avatar:ring-sky-500/25"
                     : "ring-2 ring-transparent group-hover/avatar:ring-primary/30"
               )}
             >

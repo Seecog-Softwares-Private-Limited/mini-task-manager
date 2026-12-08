@@ -98,7 +98,7 @@ const SEGMENTED_ITEM = (active: boolean) =>
   cn(
     "h-[26px] rounded-md px-2.5 text-xs font-medium transition-all duration-200",
     active
-      ? "bg-violet-500/10 text-violet-700 shadow-sm dark:bg-violet-500/15 dark:text-violet-300"
+      ? "bg-sky-500/10 text-sky-700 shadow-sm dark:bg-sky-500/15 dark:text-sky-300"
       : "text-muted-foreground hover:text-foreground"
   );
 
@@ -226,7 +226,7 @@ export function BoardToolbar({
                 size="sm"
                 className={cn(
                   FILTER_BTN_GROUPED,
-                  filters.priority.length > 0 && "bg-violet-50/70 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"
+                  filters.priority.length > 0 && "bg-sky-50/70 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300"
                 )}
               >
                 <Flag className="h-3.5 w-3.5" />
@@ -265,7 +265,7 @@ export function BoardToolbar({
                   size="sm"
                   className={cn(
                     FILTER_BTN_GROUPED,
-                    filters.assignee.length > 0 && "bg-violet-50/70 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"
+                    filters.assignee.length > 0 && "bg-sky-50/70 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300"
                   )}
                 >
                   <User className="h-3.5 w-3.5" />
@@ -326,7 +326,7 @@ export function BoardToolbar({
                 className={cn(
                   FILTER_BTN_GROUPED,
                   (filters.sortBy !== "urgency" || filters.sortDir !== "asc") &&
-                    "bg-violet-50/70 text-violet-700 dark:bg-violet-500/10 dark:text-violet-300"
+                    "bg-sky-50/70 text-sky-700 dark:bg-sky-500/10 dark:text-sky-300"
                 )}
               >
                 <ArrowUpDown className="h-3.5 w-3.5" />

@@ -59,10 +59,10 @@ const TONE_STYLES = {
     label: "text-emerald-700/80 dark:text-emerald-400/80",
   },
   indigo: {
-    chip: "border-indigo-200/40 bg-indigo-50/45 hover:bg-indigo-50/65 dark:border-indigo-500/15 dark:bg-indigo-500/8",
-    icon: "text-indigo-600 dark:text-indigo-400",
-    value: "text-indigo-800 dark:text-indigo-300",
-    label: "text-indigo-700/80 dark:text-indigo-400/80",
+    chip: "border-sky-200/40 bg-sky-50/45 hover:bg-sky-50/65 dark:border-sky-500/15 dark:bg-sky-500/8",
+    icon: "text-sky-600 dark:text-sky-400",
+    value: "text-sky-800 dark:text-sky-300",
+    label: "text-sky-700/80 dark:text-sky-400/80",
   },
 } as const;
 

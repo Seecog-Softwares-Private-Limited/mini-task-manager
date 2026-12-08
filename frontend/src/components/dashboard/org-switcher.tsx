@@ -100,7 +100,7 @@ export function OrgSwitcher({
               )}
               <AvatarFallback
                 className={cn(
-                  "bg-violet-500/10 text-violet-700 dark:text-violet-300",
+                  "bg-sky-500/10 text-sky-700 dark:text-sky-300",
                   compact ? "rounded-md text-[8px] font-semibold" : "rounded-lg text-xs font-semibold"
                 )}
               >

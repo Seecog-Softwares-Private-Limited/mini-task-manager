@@ -65,7 +65,7 @@ export function SidebarUserCard({ collapsed }: { collapsed: boolean }) {
         name={displayName}
         avatarUrl={user.avatarUrl}
         className={cn(
-          "rounded-full ring-2 ring-violet-500/20",
+          "rounded-full ring-2 ring-sky-500/20",
           collapsed ? "h-9 w-9" : "h-10 w-10"
         )}
         fallbackClassName="gradient-bg text-white text-xs font-bold"
@@ -129,7 +129,7 @@ export function SidebarUserCard({ collapsed }: { collapsed: boolean }) {
           <DropdownMenuTrigger asChild>
             <button
               type="button"
-              className="flex w-full justify-center rounded-xl p-1 transition-colors hover:bg-violet-500/[0.06]"
+              className="flex w-full justify-center rounded-xl p-1 transition-colors hover:bg-sky-500/[0.06]"
               aria-label="Account menu"
               title={displayName}
             >
@@ -148,7 +148,7 @@ export function SidebarUserCard({ collapsed }: { collapsed: boolean }) {
         <DropdownMenuTrigger asChild>
           <button
             type="button"
-            className="flex w-full items-center gap-2.5 rounded-xl border border-[#E7EAF0]/90 bg-gradient-to-b from-white to-slate-50/50 px-2.5 py-2 text-left shadow-sm transition-colors hover:border-violet-500/30 hover:shadow-md dark:border-border/70 dark:from-card dark:to-muted/20"
+            className="flex w-full items-center gap-2.5 rounded-xl border border-[#E7EAF0]/90 bg-gradient-to-b from-white to-slate-50/50 px-2.5 py-2 text-left shadow-sm transition-colors hover:border-sky-500/30 hover:shadow-md dark:border-border/70 dark:from-card dark:to-muted/20"
             aria-label="Account menu"
           >
             {avatar}
