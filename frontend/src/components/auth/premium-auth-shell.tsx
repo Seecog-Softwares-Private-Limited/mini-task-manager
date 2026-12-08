@@ -3,6 +3,7 @@
 import type { ReactNode } from "react";
 import { cn } from "@/lib/utils";
 import { OpsPickWordmark } from "@/components/brand/opspick-logo";
+import { LayoutGrid, RefreshCw, BellRing, Building2 } from "lucide-react";
 
 export const authInputClass = cn(
   "h-11 rounded-lg border border-input bg-background text-sm text-foreground placeholder:text-muted-foreground",
@@ -92,13 +93,67 @@ export function AuthMethodTabs({
   );
 }
 
+const BRAND_FEATURES = [
+  {
+    icon: LayoutGrid,
+    label: "Kanban & Scrum boards",
+    desc: "Plan, track, and ship work your way.",
+  },
+  {
+    icon: RefreshCw,
+    label: "Recurring tasks & SLAs",
+    desc: "Never miss a checklist or a deadline.",
+  },
+  {
+    icon: BellRing,
+    label: "Real-time notifications",
+    desc: "Stay in sync across every site.",
+  },
+  {
+    icon: Building2,
+    label: "7 industry editions",
+    desc: "Built for restaurants, construction, hospitals & more.",
+  },
+] as const;
+
 export function AuthBrandPanel() {
   return (
     <div className="auth-brand-enter w-full">
-      <OpsPickWordmark className="mb-5" logoClassName="h-11 w-11" priority />
-      <p className="max-w-[16rem] text-sm leading-relaxed text-muted-foreground">
-        Organize work. Ship faster.
+      <OpsPickWordmark className="mb-8" logoClassName="h-11 w-11" priority />
+
+      <h2 className="text-[1.6rem] font-bold leading-[1.2] tracking-tight text-foreground">
+        Operations management,{" "}
+        <span className="gradient-text">tuned to your industry.</span>
+      </h2>
+      <p className="mt-3 max-w-[21rem] text-sm leading-relaxed text-muted-foreground">
+        One workspace for tasks, issues, and compliance evidence — in the
+        language your team already speaks.
       </p>
+
+      <ul className="mt-8 space-y-4">
+        {BRAND_FEATURES.map((f) => (
+          <li key={f.label} className="flex items-start gap-3">
+            <span className="flex h-9 w-9 shrink-0 items-center justify-center rounded-lg bg-primary/10 text-primary">
+              <f.icon className="h-[18px] w-[18px]" />
+            </span>
+            <div>
+              <p className="text-sm font-semibold text-foreground">{f.label}</p>
+              <p className="text-xs text-muted-foreground">{f.desc}</p>
+            </div>
+          </li>
+        ))}
+      </ul>
+
+      <div className="mt-10 rounded-xl border border-border/60 bg-background/60 p-4 backdrop-blur-sm">
+        <p className="text-sm italic leading-relaxed text-foreground/90">
+          &ldquo;OpsPick replaced our WhatsApp groups and paper checklists
+          across 9 outlets. Our FSSAI audits used to take a day to prep —
+          now it&apos;s one export.&rdquo;
+        </p>
+        <p className="mt-2.5 text-xs font-medium text-muted-foreground">
+          Priya Nair · Operations Head, Spice Route Kitchens
+        </p>
+      </div>
     </div>
   );
 }
@@ -180,7 +235,9 @@ export function PremiumAuthCard({
     <div className={cn("auth-card-enter w-full", isCompact ? "" : "max-w-md")}>
       <div
         className={cn(
-          "relative rounded-xl border border-border/80 bg-card p-7 sm:p-8",
+          "relative rounded-2xl border border-border/70 bg-card p-7 sm:p-8",
+          "shadow-[0_1px_2px_rgba(15,23,42,0.04),0_16px_40px_-16px_rgba(15,23,42,0.16)]",
+          "dark:shadow-[0_16px_48px_-16px_rgba(0,0,0,0.6)]",
           !isCompact && "sm:p-9"
         )}
       >
@@ -193,8 +250,15 @@ export function PremiumAuthCard({
             </div>
           ) : null}
           {isCompact ? (
-            <div className="mb-5 lg:hidden">
-              <OpsPickWordmark logoClassName="h-9 w-9" priority />
+            <div className="mb-5 flex items-center gap-3">
+              {icon ? (
+                <div className="flex h-11 w-11 shrink-0 items-center justify-center rounded-xl bg-primary text-white shadow-md shadow-primary/25">
+                  {icon}
+                </div>
+              ) : null}
+              <div className="lg:hidden">
+                <OpsPickWordmark logoClassName="h-9 w-9" priority />
+              </div>
             </div>
           ) : null}
           <h1
