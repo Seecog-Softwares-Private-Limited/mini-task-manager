@@ -35,6 +35,11 @@ export class ProjectMembersRepository {
     return [...new Set(rows.map((r) => r.projectId).filter(Boolean))];
   }
 
+  /** All of a user's project memberships (with role), across every project. */
+  async findByUser(userId: string): Promise<ProjectMemberEntity[]> {
+    return this.repo.find({ where: { userId } });
+  }
+
   async create(data: Partial<ProjectMemberEntity>): Promise<ProjectMemberEntity> {
     const id = data.id ?? generateUuid();
     const entity = this.repo.create({ ...data, id });

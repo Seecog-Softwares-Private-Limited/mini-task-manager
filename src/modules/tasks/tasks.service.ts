@@ -262,7 +262,7 @@ export class TasksService {
    * Workspace home dashboard: Total / Overdue match project boards (non-planner).
    * Due today includes planner/recurring runs across active projects.
    */
-  async getHomeDashboard(_userId: string, organizationId: string) {
+  async getHomeDashboard(userId: string, organizationId: string, orgRole?: string | null) {
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
     const weekAgo = new Date(todayStart);
@@ -270,10 +270,12 @@ export class TasksService {
     const weekEnd = new Date(todayStart);
     weekEnd.setDate(weekEnd.getDate() + 7);
 
-    const [tasks, projects] = await Promise.all([
+    const [allTasks, projects, scopes] = await Promise.all([
       this.tasksRepository.findForHomeDashboard(organizationId, weekAgo),
       this.projectsService.findByOrganization(organizationId),
+      this.projectsService.getVisibleProjectScopes(organizationId, userId, orgRole),
     ]);
+    const tasks = this.filterVisibleForUser(allTasks, scopes, userId);
 
     const archived = new Set(
       projects
@@ -393,6 +395,27 @@ export class TasksService {
     });
   }
 
+  /**
+   * Drops tasks from projects the user has no access to at all, and — for a
+   * project where the restriction toggle limits them to their own work —
+   * tasks that aren't assigned to them or one of their subtasks. Tasks in a
+   * project with full visibility pass through untouched. Must run before
+   * any "mine"/"workspace" split, so a restricted contributor never sees the
+   * org-wide fallback leak everyone else's tasks.
+   */
+  private filterVisibleForUser(
+    tasks: TaskEntity[],
+    scopes: Map<string, { fullVisibility: boolean }>,
+    userId: string,
+  ): TaskEntity[] {
+    return tasks.filter((t) => {
+      const scope = scopes.get(t.projectId);
+      if (!scope) return false;
+      if (scope.fullVisibility) return true;
+      return taskOrSubtaskAssignedTo(t, userId);
+    });
+  }
+
   private filterMineExcludingArchived(
     tasks: TaskEntity[],
     projects: Array<{ id: string; isArchived?: boolean }>,
@@ -423,6 +446,7 @@ export class TasksService {
     filter: 'overdue' | 'today' | 'week' | 'completed' | 'open' | 'all',
     page = 1,
     limit = 20,
+    orgRole?: string | null,
   ): Promise<{
     data: TaskEntity[];
     meta: { page: number; limit: number; total: number; totalPages: number };
@@ -446,10 +470,12 @@ export class TasksService {
     const completedSince = new Date(todayStart);
     completedSince.setDate(completedSince.getDate() - 30);
 
-    const [tasks, projects] = await Promise.all([
+    const [allTasks, projects, scopes] = await Promise.all([
       this.tasksRepository.findForHomeDashboard(organizationId, completedSince),
       this.projectsService.findByOrganization(organizationId),
+      this.projectsService.getVisibleProjectScopes(organizationId, userId, orgRole),
     ]);
+    const tasks = this.filterVisibleForUser(allTasks, scopes, userId);
 
     // Match Home/project boards: show workspace tasks, not only assignee matches.
     // (Many tasks have no assignee — assignee-only made Tasks look empty.)
@@ -603,6 +629,9 @@ export class TasksService {
         ? dueTimeRaw.slice(0, 5)
         : null;
 
+    // New tasks join the end of the project's manual drag-order.
+    const backlogOrder = (await this.tasksRepository.findMaxBacklogOrder(projectId)) + 1000;
+
     const task = await this.tasksRepository.create({
       projectId,
       organizationId,
@@ -617,6 +646,7 @@ export class TasksService {
       dueDate: dueDate ? (dueDate as unknown as Date) : null,
       dueTime,
       storyPoints: dto.storyPoints ?? null,
+      backlogOrder,
       subtasks: normalizedSubtasks.length ? normalizedSubtasks : null,
       parentTaskId: dto.parentTaskId ?? null,
       sprintId: dto.sprintId ?? null,
@@ -755,6 +785,7 @@ export class TasksService {
       patch.priority = dto.priority;
     }
     if (dto.storyPoints !== undefined) patch.storyPoints = dto.storyPoints ?? null;
+    if (dto.backlogOrder !== undefined) patch.backlogOrder = dto.backlogOrder;
     if (dto.tags !== undefined) {
       const normalized = this.normalizeTags(dto.tags);
       patch.tags = normalized.length ? normalized : null;

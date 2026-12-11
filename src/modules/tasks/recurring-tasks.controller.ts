@@ -1,4 +1,5 @@
-import { Body, Controller, Delete, Get, Param, Patch, Post, Query, UseGuards } from '@nestjs/common';
+import { Body, Controller, Delete, Get, Param, Patch, Post, Query, Req, UseGuards } from '@nestjs/common';
+import type { Request } from 'express';
 import { SkipThrottle } from '@nestjs/throttler';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantGuard } from '../auth/guards/tenant.guard';
@@ -27,16 +28,22 @@ export class RecurringTasksController {
   @Get('board')
   async getBoard(
     @TenantId() organizationId: string,
+    @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @Query('projectId') projectId: string,
     @Query('statusIds') statusIds?: string,
     @Query('sync') sync?: string,
     @Query('calendarOnly') calendarOnly?: string,
   ) {
     const validStatusIds = statusIds?.split(',').map((s) => s.trim()).filter(Boolean) ?? [];
-    const view = await this.recurringTasksService.getBoardView(organizationId, projectId, validStatusIds, {
-      sync: sync !== 'false',
-      calendarOnly: calendarOnly === 'true',
-    });
+    const view = await this.recurringTasksService.getBoardView(
+      organizationId,
+      projectId,
+      validStatusIds,
+      { sync: sync !== 'false', calendarOnly: calendarOnly === 'true' },
+      userId,
+      req.user?.orgRole,
+    );
     return {
       tasks: view.tasks.map((t) => this.toTaskResponse(t)),
       overdueTaskIds: view.overdueTaskIds,
@@ -54,14 +61,18 @@ export class RecurringTasksController {
   @Get('summary')
   async getSummary(
     @TenantId() organizationId: string,
+    @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @Query('projectId') projectId?: string,
   ) {
-    return this.recurringTasksService.getSummary(organizationId, projectId);
+    return this.recurringTasksService.getSummary(organizationId, projectId, userId, req.user?.orgRole);
   }
 
   @Get('analytics')
   async analytics(
     @TenantId() organizationId: string,
+    @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @Query('projectId') projectId?: string,
     @Query('days') days?: string,
   ) {
@@ -70,6 +81,8 @@ export class RecurringTasksController {
       organizationId,
       projectId,
       Number.isFinite(parsedDays) ? parsedDays : 30,
+      userId,
+      req.user?.orgRole,
     );
   }
 
@@ -77,9 +90,16 @@ export class RecurringTasksController {
   @Get('occurrences/pending-review')
   async pendingReview(
     @TenantId() organizationId: string,
+    @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @Query('projectId') projectId?: string,
   ) {
-    return this.recurringTasksService.listSubmittedForReview(organizationId, projectId);
+    return this.recurringTasksService.listSubmittedForReview(
+      organizationId,
+      projectId,
+      userId,
+      req.user?.orgRole,
+    );
   }
 
   @UseGuards(RolesGuard)
@@ -97,17 +117,21 @@ export class RecurringTasksController {
   @Get()
   async list(
     @TenantId() organizationId: string,
+    @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @Query() query: RecurringTasksQueryDto,
   ) {
-    return this.recurringTasksService.listTemplates(organizationId, query);
+    return this.recurringTasksService.listTemplates(organizationId, query, userId, req.user?.orgRole);
   }
 
   @Get(':id/history')
   async history(
     @Param('id') id: string,
     @TenantId() organizationId: string,
+    @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
   ) {
-    return this.recurringTasksService.getTemplateHistory(id, organizationId);
+    return this.recurringTasksService.getTemplateHistory(id, organizationId, userId, req.user?.orgRole);
   }
 
   @UseGuards(RolesGuard)

@@ -1,4 +1,4 @@
-import { Inject, Injectable, Logger, NotFoundException, BadRequestException, forwardRef } from '@nestjs/common';
+import { Inject, Injectable, Logger, NotFoundException, BadRequestException, ForbiddenException, forwardRef } from '@nestjs/common';
 import { CreateTaskDto } from './dto/create-task.dto';
 import { TaskRecurrenceDto } from './dto/recurrence.dto';
 import {
@@ -14,6 +14,8 @@ import { TasksRepository } from './repositories/tasks.repository';
 import { TasksService } from './tasks.service';
 import { TaskNotificationsService } from './task-notifications.service';
 import { ProjectsRepository } from '../projects/repositories/projects.repository';
+import { ProjectsService } from '../projects/projects.service';
+import { taskOrSubtaskAssignedTo, templateOrSubtaskAssignedTo } from './utils/task-assignee.util';
 import type { TaskEntity } from './entities/task.entity';
 import type { RecurringTaskTemplateEntity } from './entities/recurring-task-template.entity';
 import { generateUuid } from '../../common/utils/uuid.util';
@@ -151,7 +153,49 @@ export class RecurringTasksService {
     private readonly tasksService: TasksService,
     @Inject(forwardRef(() => TaskNotificationsService))
     private readonly taskNotifications: TaskNotificationsService,
+    @Inject(forwardRef(() => ProjectsService))
+    private readonly projectsService: ProjectsService,
   ) {}
+
+  /**
+   * Resolves which project(s) the caller may see recurring data for, and
+   * whether they see everything in each or only items assigned to them.
+   * When `projectId` is given, throws if the caller has no access to it at
+   * all; otherwise returns the scope for every project they can access.
+   */
+  private async resolveVisibilityScopes(
+    organizationId: string,
+    userId: string,
+    orgRole: string | null | undefined,
+    projectId?: string,
+  ): Promise<Map<string, { fullVisibility: boolean }>> {
+    if (projectId) {
+      const scope = await this.projectsService.getTaskVisibilityScope(
+        organizationId,
+        projectId,
+        userId,
+        orgRole,
+      );
+      if (!scope.hasAccess) {
+        throw new ForbiddenException('You do not have access to this project');
+      }
+      return new Map([[projectId, { fullVisibility: scope.fullVisibility }]]);
+    }
+    return this.projectsService.getVisibleProjectScopes(organizationId, userId, orgRole);
+  }
+
+  private filterTemplatesForUser(
+    templates: RecurringTaskTemplateEntity[],
+    userId: string,
+    scopes: Map<string, { fullVisibility: boolean }>,
+  ): RecurringTaskTemplateEntity[] {
+    return templates.filter((tpl) => {
+      const scope = scopes.get(tpl.projectId);
+      if (!scope) return false;
+      if (scope.fullVisibility) return true;
+      return templateOrSubtaskAssignedTo(tpl, userId);
+    });
+  }
 
   /** Resolve the canonical project/org pair required by tasks FK constraints. */
   private async resolveProjectContext(
@@ -592,13 +636,19 @@ export class RecurringTasksService {
     organizationId: string,
     projectId: string,
     validStatusIds: string[] = [],
-    options?: { sync?: boolean; calendarOnly?: boolean },
+    options: { sync?: boolean; calendarOnly?: boolean } | undefined,
+    userId: string,
+    orgRole?: string | null,
   ): Promise<{ tasks: import('./entities/task.entity').TaskEntity[]; overdueTaskIds: string[] }> {
+    const scopes = await this.resolveVisibilityScopes(organizationId, userId, orgRole, projectId);
+    const fullVisibility = scopes.get(projectId)?.fullVisibility ?? false;
+
     if (options?.sync !== false) {
       await this.syncBoardTasks(organizationId, projectId);
     }
     if (options?.calendarOnly) {
-      const tasks = await this.mergeBoardTasks(projectId, organizationId, []);
+      let tasks = await this.mergeBoardTasks(projectId, organizationId, []);
+      if (!fullVisibility) tasks = tasks.filter((t) => taskOrSubtaskAssignedTo(t, userId));
       return { tasks, overdueTaskIds: [] };
     }
     const today = nowYmd();
@@ -612,7 +662,10 @@ export class RecurringTasksService {
       ),
     ];
 
-    const tasks = await this.mergeBoardTasks(projectId, organizationId, overdueTaskIds);
+    let tasks = await this.mergeBoardTasks(projectId, organizationId, overdueTaskIds);
+    if (!fullVisibility) {
+      tasks = tasks.filter((t) => taskOrSubtaskAssignedTo(t, userId));
+    }
 
     const statusIdSet = new Set(validStatusIds.filter(Boolean));
     const fallbackStatusId = validStatusIds[0];
@@ -628,7 +681,9 @@ export class RecurringTasksService {
 
     return {
       tasks,
-      overdueTaskIds,
+      overdueTaskIds: fullVisibility
+        ? overdueTaskIds
+        : overdueTaskIds.filter((id) => tasks.some((t) => t.id === id)),
     };
   }
 
@@ -747,9 +802,22 @@ export class RecurringTasksService {
     }
   }
 
-  async getSummary(organizationId: string, projectId?: string) {
-    const templates = await this.templatesRepository.findByOrganization(organizationId, projectId);
-    const occurrences = await this.occurrencesRepository.statsByOrganization(organizationId, projectId);
+  async getSummary(
+    organizationId: string,
+    projectId: string | undefined,
+    userId: string,
+    orgRole?: string | null,
+  ) {
+    const scopes = await this.resolveVisibilityScopes(organizationId, userId, orgRole, projectId);
+    const templates = this.filterTemplatesForUser(
+      await this.templatesRepository.findByOrganization(organizationId, projectId),
+      userId,
+      scopes,
+    );
+    const visibleTemplateIds = new Set(templates.map((t) => t.id));
+    const occurrences = (
+      await this.occurrencesRepository.statsByOrganization(organizationId, projectId)
+    ).filter((o) => visibleTemplateIds.has(o.templateId));
     const now = new Date();
     const eow = endOfWeek(now);
     const monthStart = startOfMonth(now);
@@ -781,9 +849,20 @@ export class RecurringTasksService {
    * Success rate, streaks and on-time rate are computed from occurrence
    * states (the canonical source), ignoring not-yet-due future runs.
    */
-  async getAnalytics(organizationId: string, projectId?: string, days = 30) {
+  async getAnalytics(
+    organizationId: string,
+    projectId: string | undefined,
+    days: number,
+    userId: string,
+    orgRole?: string | null,
+  ) {
     const rangeDays = Math.min(Math.max(Math.floor(days) || 30, 1), 365);
-    const templates = await this.templatesRepository.findByOrganization(organizationId, projectId);
+    const scopes = await this.resolveVisibilityScopes(organizationId, userId, orgRole, projectId);
+    const templates = this.filterTemplatesForUser(
+      await this.templatesRepository.findByOrganization(organizationId, projectId),
+      userId,
+      scopes,
+    );
 
     const now = new Date();
     const todayStart = new Date(now.getFullYear(), now.getMonth(), now.getDate());
@@ -947,8 +1026,18 @@ export class RecurringTasksService {
     };
   }
 
-  async listTemplates(organizationId: string, query: RecurringTasksQueryDto) {
-    const templates = await this.templatesRepository.findByOrganization(organizationId, query.projectId);
+  async listTemplates(
+    organizationId: string,
+    query: RecurringTasksQueryDto,
+    userId: string,
+    orgRole?: string | null,
+  ) {
+    const scopes = await this.resolveVisibilityScopes(organizationId, userId, orgRole, query.projectId);
+    const templates = this.filterTemplatesForUser(
+      await this.templatesRepository.findByOrganization(organizationId, query.projectId),
+      userId,
+      scopes,
+    );
     const now = new Date();
     const items: Array<{
       id: string;
@@ -1093,9 +1182,26 @@ export class RecurringTasksService {
     return items;
   }
 
-  async getTemplateHistory(templateId: string, organizationId: string) {
+  async getTemplateHistory(
+    templateId: string,
+    organizationId: string,
+    userId: string,
+    orgRole?: string | null,
+  ) {
     const template = await this.templatesRepository.findByIdAndOrganization(templateId, organizationId);
     if (!template) throw new NotFoundException('Recurring template not found');
+    const scope = await this.projectsService.getTaskVisibilityScope(
+      organizationId,
+      template.projectId,
+      userId,
+      orgRole,
+    );
+    if (!scope.hasAccess) {
+      throw new ForbiddenException('You do not have access to this project');
+    }
+    if (!scope.fullVisibility && !templateOrSubtaskAssignedTo(template, userId)) {
+      throw new ForbiddenException('You do not have access to this recurring task');
+    }
     return this.occurrencesRepository.findByTemplate(templateId);
   }
 
@@ -1387,11 +1493,23 @@ export class RecurringTasksService {
   }
 
   /** Runs awaiting manager review (requiresApproval templates only). */
-  async listSubmittedForReview(organizationId: string, projectId?: string) {
-    const occurrences = await this.occurrencesRepository.findSubmittedByOrganization(
-      organizationId,
-      projectId,
+  async listSubmittedForReview(
+    organizationId: string,
+    projectId: string | undefined,
+    userId: string,
+    orgRole?: string | null,
+  ) {
+    const scopes = await this.resolveVisibilityScopes(organizationId, userId, orgRole, projectId);
+    const visibleTemplateIds = new Set(
+      this.filterTemplatesForUser(
+        await this.templatesRepository.findByOrganization(organizationId, projectId),
+        userId,
+        scopes,
+      ).map((t) => t.id),
     );
+    const occurrences = (
+      await this.occurrencesRepository.findSubmittedByOrganization(organizationId, projectId)
+    ).filter((o) => visibleTemplateIds.has(o.templateId));
     const tasks = await Promise.all(
       occurrences.map((o) => (o.taskId ? this.tasksRepository.findById(o.taskId) : null)),
     );

@@ -1,5 +1,6 @@
 import { formatUuid } from '../../../common/utils/uuid.util';
 import { TaskEntity } from '../entities/task.entity';
+import { RecurringTaskTemplateEntity } from '../entities/recurring-task-template.entity';
 
 export function normalizeAssigneeUserId(id: string | Buffer | null | undefined): string | null {
   const formatted = formatUuid(id as string | Buffer | null | undefined);
@@ -37,4 +38,25 @@ export function taskOrSubtaskAssignedTo(task: TaskEntity, userId: string): boole
   if (!target) return false;
   if (taskAssigneeUserIds(task).includes(target)) return true;
   return subtaskAssigneeUserIds(task).includes(target);
+}
+
+/** True if the user is assigned to the recurring template itself, or to any of its template subtasks. */
+export function templateOrSubtaskAssignedTo(
+  template: RecurringTaskTemplateEntity,
+  userId: string,
+): boolean {
+  const target = normalizeAssigneeUserId(userId);
+  if (!target) return false;
+  const ids = new Set<string>();
+  const add = (id: string | Buffer | null | undefined) => {
+    const normalized = normalizeAssigneeUserId(id);
+    if (normalized) ids.add(normalized);
+  };
+  for (const id of template.assigneeIds ?? []) add(id);
+  add(template.assigneeId);
+  for (const subtask of template.templateSubtasks ?? []) {
+    add(subtask.assigneeId);
+    for (const id of subtask.assigneeIds ?? []) add(id);
+  }
+  return ids.has(target);
 }

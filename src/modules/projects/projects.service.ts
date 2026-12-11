@@ -138,6 +138,44 @@ export class ProjectsService {
     return { hasAccess: true, fullVisibility: isProjectAdmin };
   }
 
+  /**
+   * Same visibility decision as {@link getTaskVisibilityScope}, batched across
+   * every project in the org the user can access. Used by org-wide views
+   * (recurring tasks summary/analytics, home dashboard, my work) that need to
+   * know, for each project a task might belong to, whether the user sees all
+   * of that project's tasks or only their own. A project absent from the
+   * returned map means the user has no access to it at all.
+   */
+  async getVisibleProjectScopes(
+    organizationId: string,
+    userId: string,
+    orgRole?: string | null,
+  ): Promise<Map<string, { fullVisibility: boolean }>> {
+    const role = (orgRole ?? '').toLowerCase();
+    const allProjects = await this.projectsRepository.findByOrganization(organizationId);
+    const scopes = new Map<string, { fullVisibility: boolean }>();
+
+    if (role === 'owner') {
+      for (const project of allProjects) scopes.set(project.id, { fullVisibility: true });
+      return scopes;
+    }
+
+    const memberships = await this.projectMembersRepository.findByUser(userId);
+    const membershipByProjectId = new Map(memberships.map((m) => [m.projectId, m]));
+
+    for (const project of allProjects) {
+      const membership = membershipByProjectId.get(project.id);
+      if (!membership) continue;
+      if (role === 'admin' || !project.restrictMembersToAssignedTasks) {
+        scopes.set(project.id, { fullVisibility: true });
+        continue;
+      }
+      const isProjectAdmin = (membership.role ?? '').toUpperCase() === 'ADMIN';
+      scopes.set(project.id, { fullVisibility: isProjectAdmin });
+    }
+    return scopes;
+  }
+
   /** Project IDs in this org that the user currently has access to. */
   async getUserProjectIdsInOrganization(
     organizationId: string,

@@ -98,8 +98,9 @@ export class TasksController {
   async homeDashboard(
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
   ) {
-    const dashboard = await this.tasksService.getHomeDashboard(userId, tenantId);
+    const dashboard = await this.tasksService.getHomeDashboard(userId, tenantId, req.user?.orgRole);
     return {
       counts: dashboard.counts,
       weeklyTrend: dashboard.weeklyTrend,
@@ -112,6 +113,7 @@ export class TasksController {
   async myTasks(
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @Query('filter') filter?: string,
     @Query('page') page?: string,
     @Query('limit') limit?: string,
@@ -132,6 +134,7 @@ export class TasksController {
       safeFilter,
       Number.isFinite(parsedPage) ? parsedPage : 1,
       Number.isFinite(parsedLimit) ? parsedLimit : 20,
+      req.user?.orgRole,
     );
     return {
       data: result.data.map((t) => this.toResponse(t)),
@@ -613,6 +616,7 @@ export class TasksController {
       assigneesUpdatedAt: t.assigneesUpdatedAt ?? undefined,
       parentTaskId: t.parentTaskId ? formatUuid(t.parentTaskId as string | Buffer) : undefined,
       storyPoints: t.storyPoints ?? undefined,
+      backlogOrder: t.backlogOrder ?? null,
       dueDate: formatCalendarDate(t.dueDate),
       dueTime: t.dueTime ?? undefined,
       completedAt: t.completedAt ?? undefined,
