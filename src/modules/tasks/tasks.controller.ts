@@ -616,7 +616,6 @@ export class TasksController {
       assigneesUpdatedAt: t.assigneesUpdatedAt ?? undefined,
       parentTaskId: t.parentTaskId ? formatUuid(t.parentTaskId as string | Buffer) : undefined,
       storyPoints: t.storyPoints ?? undefined,
-      backlogOrder: t.backlogOrder ?? null,
       dueDate: formatCalendarDate(t.dueDate),
       dueTime: t.dueTime ?? undefined,
       completedAt: t.completedAt ?? undefined,

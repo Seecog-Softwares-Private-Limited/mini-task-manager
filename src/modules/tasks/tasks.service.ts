@@ -629,9 +629,6 @@ export class TasksService {
         ? dueTimeRaw.slice(0, 5)
         : null;
 
-    // New tasks join the end of the project's manual drag-order.
-    const backlogOrder = (await this.tasksRepository.findMaxBacklogOrder(projectId)) + 1000;
-
     const task = await this.tasksRepository.create({
       projectId,
       organizationId,
@@ -646,7 +643,6 @@ export class TasksService {
       dueDate: dueDate ? (dueDate as unknown as Date) : null,
       dueTime,
       storyPoints: dto.storyPoints ?? null,
-      backlogOrder,
       subtasks: normalizedSubtasks.length ? normalizedSubtasks : null,
       parentTaskId: dto.parentTaskId ?? null,
       sprintId: dto.sprintId ?? null,
@@ -785,7 +781,6 @@ export class TasksService {
       patch.priority = dto.priority;
     }
     if (dto.storyPoints !== undefined) patch.storyPoints = dto.storyPoints ?? null;
-    if (dto.backlogOrder !== undefined) patch.backlogOrder = dto.backlogOrder;
     if (dto.tags !== undefined) {
       const normalized = this.normalizeTags(dto.tags);
       patch.tags = normalized.length ? normalized : null;
