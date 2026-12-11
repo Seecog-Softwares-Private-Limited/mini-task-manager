@@ -29,6 +29,9 @@ export class ProjectEntity extends BaseEntity {
   @Column({ type: 'varchar', length: 50, default: 'PRIVATE' })
   visibility!: string;
 
+  @Column({ name: 'restrict_members_to_assigned_tasks', type: 'boolean', default: false })
+  restrictMembersToAssignedTasks!: boolean;
+
   @Column({ name: 'is_archived', type: 'boolean', default: false })
   isArchived!: boolean;
 

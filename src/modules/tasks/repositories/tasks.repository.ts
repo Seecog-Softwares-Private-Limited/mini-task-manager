@@ -5,6 +5,7 @@ import { getSkip } from '../../../common/pagination';
 import { generateUuid } from '../../../common/utils/uuid.util';
 import { uuidBinaryTransformer } from '../../../common/base.entity';
 import { TaskEntity } from '../entities/task.entity';
+import { taskOrSubtaskAssignedTo } from '../utils/task-assignee.util';
 
 @Injectable()
 export class TasksRepository {
@@ -41,7 +42,12 @@ export class TasksRepository {
     });
   }
 
-  async findByProject(projectId: string, page: number, limit: number): Promise<[TaskEntity[], number]> {
+  async findByProject(
+    projectId: string,
+    page: number,
+    limit: number,
+    assigneeFilterUserId?: string | null,
+  ): Promise<[TaskEntity[], number]> {
     // Filter planner/recurring runs BEFORE pagination. Taking the newest N rows
     // first drops almost everything when recent rows are materialized runs.
     const rows = await this.repo.find({
@@ -53,7 +59,9 @@ export class TasksRepository {
     const filtered = rows.filter((task) => {
       if (task.recurringTemplateId) return false;
       const type = (task.recurrenceType ?? '').toUpperCase();
-      return type.length === 0 || type === 'NONE';
+      if (!(type.length === 0 || type === 'NONE')) return false;
+      if (!assigneeFilterUserId) return true;
+      return taskOrSubtaskAssignedTo(task, assigneeFilterUserId);
     });
     const skip = getSkip(page, limit);
     return [filtered.slice(skip, skip + limit), filtered.length];

@@ -6,6 +6,7 @@ export class ProjectResponseDto {
   description?: string;
   iconUrl?: string | null;
   visibility!: string;
+  restrictMembersToAssignedTasks!: boolean;
   isArchived!: boolean;
   createdBy!: string;
   createdAt!: string;

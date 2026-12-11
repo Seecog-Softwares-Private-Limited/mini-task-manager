@@ -64,6 +64,7 @@ export interface UpdateProjectPayload {
   name?: string;
   description?: string;
   visibility?: string;
+  restrictMembersToAssignedTasks?: boolean;
   isArchived?: boolean;
   /** Omit to leave unchanged; send "" to clear stored icon */
   iconUrl?: string;

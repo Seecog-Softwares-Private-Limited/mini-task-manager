@@ -110,6 +110,34 @@ export class ProjectsService {
     }
   }
 
+  /**
+   * Whether the user may open this project, and whether they see every task in it
+   * or only tasks assigned to them (when the project's restriction toggle is on).
+   * Org owner/admin and a project member with the 'ADMIN' project role always get
+   * full visibility; a project 'CONTRIBUTOR' is restricted once the toggle is on.
+   */
+  async getTaskVisibilityScope(
+    organizationId: string,
+    projectId: string,
+    userId: string,
+    orgRole?: string | null,
+  ): Promise<{ hasAccess: boolean; fullVisibility: boolean }> {
+    const project = await this.projectsRepository.findByIdAndOrganization(projectId, organizationId);
+    if (!project) return { hasAccess: false, fullVisibility: false };
+
+    const role = (orgRole ?? '').toLowerCase();
+    if (role === 'owner') return { hasAccess: true, fullVisibility: true };
+
+    const membership = await this.projectMembersRepository.findByProjectAndUser(projectId, userId);
+    if (!membership) return { hasAccess: false, fullVisibility: false };
+
+    if (role === 'admin') return { hasAccess: true, fullVisibility: true };
+    if (!project.restrictMembersToAssignedTasks) return { hasAccess: true, fullVisibility: true };
+
+    const isProjectAdmin = (membership.role ?? '').toUpperCase() === 'ADMIN';
+    return { hasAccess: true, fullVisibility: isProjectAdmin };
+  }
+
   /** Project IDs in this org that the user currently has access to. */
   async getUserProjectIdsInOrganization(
     organizationId: string,
@@ -235,6 +263,9 @@ export class ProjectsService {
       payload.iconUrl = v.length === 0 ? null : dto.iconUrl;
     }
     if (dto.visibility !== undefined) payload.visibility = dto.visibility;
+    if (dto.restrictMembersToAssignedTasks !== undefined) {
+      payload.restrictMembersToAssignedTasks = dto.restrictMembersToAssignedTasks;
+    }
     if (dto.isArchived !== undefined) payload.isArchived = dto.isArchived;
     if (dto.siteId !== undefined) {
       const v = dto.siteId.trim();

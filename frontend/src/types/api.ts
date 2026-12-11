@@ -101,6 +101,8 @@ export interface Project {
   /** Data URL or URL for project card icon */
   iconUrl?: string | null;
   visibility: string;
+  /** When true, CONTRIBUTOR project members only see tasks assigned to them (or whose subtask is). */
+  restrictMembersToAssignedTasks: boolean;
   isArchived: boolean;
   createdBy: string;
   /** ISO date string */

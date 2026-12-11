@@ -750,6 +750,7 @@ export default function ProjectsPage() {
           name: payload.name,
           description: payload.description,
           visibility: payload.visibility ?? "PRIVATE",
+          restrictMembersToAssignedTasks: false,
           isArchived: false,
           createdBy: "",
           iconUrl: payload.iconUrl ?? null,

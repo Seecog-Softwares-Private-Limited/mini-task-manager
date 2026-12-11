@@ -29,5 +29,9 @@ export class UpdateProjectDto {
 
   @IsOptional()
   @IsBoolean()
+  restrictMembersToAssignedTasks?: boolean;
+
+  @IsOptional()
+  @IsBoolean()
   isArchived?: boolean;
 }

@@ -1,7 +1,7 @@
-import { IsString, IsNotEmpty } from 'class-validator';
+import { IsString, IsIn } from 'class-validator';
 
 export class UpdateProjectMemberRoleDto {
   @IsString()
-  @IsNotEmpty()
+  @IsIn(['ADMIN', 'CONTRIBUTOR', 'VIEWER'])
   role!: string;
 }

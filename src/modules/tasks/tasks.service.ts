@@ -21,6 +21,7 @@ import { RecurringTasksService } from './recurring-tasks.service';
 import { OrgEventsService } from '../org-events/org-events.service';
 import { TaskNotificationsService } from './task-notifications.service';
 import { IssuesService } from '../issues/issues.service';
+import { taskOrSubtaskAssignedTo } from './utils/task-assignee.util';
 import {
   assigneeIdsForItem,
   coerceDueYmd,
@@ -183,6 +184,30 @@ export class TasksService {
 
   async findByIdInOrganization(id: string, organizationId: string): Promise<TaskEntity | null> {
     return this.tasksRepository.findByIdAndOrganization(id, organizationId);
+  }
+
+  /**
+   * Throws 403 unless the user has full visibility on the task's project,
+   * or is assigned to the task itself or one of its subtasks.
+   */
+  async assertUserCanViewTask(
+    task: TaskEntity,
+    organizationId: string,
+    userId: string,
+    orgRole?: string | null,
+  ): Promise<void> {
+    const scope = await this.projectsService.getTaskVisibilityScope(
+      organizationId,
+      task.projectId,
+      userId,
+      orgRole,
+    );
+    if (!scope.hasAccess) {
+      throw new ForbiddenException('You do not have access to this task');
+    }
+    if (!scope.fullVisibility && !taskOrSubtaskAssignedTo(task, userId)) {
+      throw new ForbiddenException('You do not have access to this task');
+    }
   }
 
   /** Remove a user from all task/subtask assignee lists in an organization. */
@@ -522,15 +547,27 @@ export class TasksService {
     projectId: string,
     organizationId: string,
     query: PaginationQueryDto,
+    userId: string,
+    orgRole?: string | null,
   ): Promise<PaginatedResult<TaskEntity>> {
     const project = await this.projectsService.findByIdInOrganization(projectId, organizationId);
     if (!project) {
       return paginate([], 0, query?.page ?? 1, query?.limit ?? 20);
     }
+    const scope = await this.projectsService.getTaskVisibilityScope(
+      organizationId,
+      projectId,
+      userId,
+      orgRole,
+    );
+    if (!scope.hasAccess) {
+      throw new ForbiddenException('You do not have access to this project');
+    }
     const [data, total] = await this.tasksRepository.findByProject(
       projectId,
       query?.page ?? 1,
       query?.limit ?? 20,
+      scope.fullVisibility ? null : userId,
     );
     return paginate(data, total, query?.page ?? 1, query?.limit ?? 20);
   }

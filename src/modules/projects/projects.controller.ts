@@ -259,6 +259,7 @@ export class ProjectsController {
       description: p.description ?? undefined,
       iconUrl: p.iconUrl ?? undefined,
       visibility: p.visibility,
+      restrictMembersToAssignedTasks: p.restrictMembersToAssignedTasks,
       isArchived: p.isArchived,
       createdBy: p.createdBy,
       createdAt: entity.createdAt?.toISOString?.() ?? new Date().toISOString(),

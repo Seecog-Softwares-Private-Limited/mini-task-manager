@@ -161,7 +161,7 @@ export class TasksController {
         req.user?.orgRole,
       );
     }
-    return this.tasksService.findByProject(projectId, tenantId, query);
+    return this.tasksService.findByProject(projectId, tenantId, query, userId, req.user?.orgRole);
   }
 
   @Get('attachments/:attachmentId/file')
@@ -190,9 +190,12 @@ export class TasksController {
   async getAttachments(
     @Param('id') taskId: string,
     @TenantId() tenantId: string,
+    @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
   ): Promise<TaskAttachmentResponseDto[]> {
     const task = await this.tasksService.findByIdInOrganization(taskId, tenantId);
     if (!task) return [];
+    await this.tasksService.assertUserCanViewTask(task, tenantId, userId, req.user?.orgRole);
     const items = await this.tasksService.getAttachments(taskId);
     return items.map(TaskAttachmentResponseDto.fromEntity);
   }
@@ -205,9 +208,13 @@ export class TasksController {
     @Param('id') taskId: string,
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @UploadedFile() file: MulterFile | undefined,
   ) {
     if (!file) throw new BadRequestException('File is required');
+    const task = await this.tasksService.findByIdInOrganization(taskId, tenantId);
+    if (!task) throw new NotFoundException('Task not found or not in this organization');
+    await this.tasksService.assertUserCanViewTask(task, tenantId, userId, req.user?.orgRole);
     return this.tasksService.addAttachment(taskId, tenantId, userId, file);
   }
 
@@ -218,7 +225,12 @@ export class TasksController {
     @Param('id') taskId: string,
     @Param('attachmentId') attachmentId: string,
     @TenantId() tenantId: string,
+    @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
   ): Promise<{ success: boolean }> {
+    const task = await this.tasksService.findByIdInOrganization(taskId, tenantId);
+    if (!task) throw new NotFoundException('Task not found or not in this organization');
+    await this.tasksService.assertUserCanViewTask(task, tenantId, userId, req.user?.orgRole);
     await this.tasksService.deleteAttachment(taskId, attachmentId, tenantId);
     return { success: true };
   }
@@ -227,9 +239,12 @@ export class TasksController {
   async getComments(
     @Param('id') taskId: string,
     @TenantId() tenantId: string,
+    @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
   ) {
     const task = await this.tasksService.findByIdInOrganization(taskId, tenantId);
     if (!task) return [];
+    await this.tasksService.assertUserCanViewTask(task, tenantId, userId, req.user?.orgRole);
     const comments = await this.tasksService.getComments(taskId);
     return comments.map((c) => this.toCommentResponse(c));
   }
@@ -239,8 +254,12 @@ export class TasksController {
     @Param('id') taskId: string,
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @Body() dto: CreateTaskCommentDto,
   ) {
+    const existingTask = await this.tasksService.findByIdInOrganization(taskId, tenantId);
+    if (!existingTask) throw new NotFoundException('Task not found or not in this organization');
+    await this.tasksService.assertUserCanViewTask(existingTask, tenantId, userId, req.user?.orgRole);
     const comment = await this.tasksService.addComment(taskId, tenantId, userId, dto.body);
     if (comment) {
       const task = await this.tasksService.findByIdInOrganization(taskId, tenantId);
@@ -259,7 +278,12 @@ export class TasksController {
     @Param('id') taskId: string,
     @Param('commentId') commentId: string,
     @TenantId() tenantId: string,
+    @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
   ): Promise<{ success: boolean }> {
+    const task = await this.tasksService.findByIdInOrganization(taskId, tenantId);
+    if (!task) throw new NotFoundException('Task not found or not in this organization');
+    await this.tasksService.assertUserCanViewTask(task, tenantId, userId, req.user?.orgRole);
     await this.tasksService.deleteComment(taskId, commentId, tenantId);
     return { success: true };
   }
@@ -270,7 +294,11 @@ export class TasksController {
     @Param('subtaskId') subtaskId: string,
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
   ): Promise<TaskResponseDto> {
+    const existingTask = await this.tasksService.findByIdInOrganization(taskId, tenantId);
+    if (!existingTask) throw new NotFoundException('Task not found or not in this organization');
+    await this.tasksService.assertUserCanViewTask(existingTask, tenantId, userId, req.user?.orgRole);
     const task = await this.tasksService.deleteSubtask({
       taskId,
       subtaskId,
@@ -286,8 +314,12 @@ export class TasksController {
     @Param('subtaskId') subtaskId: string,
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @Body() dto: MoveSubtaskDto,
   ) {
+    const existingTask = await this.tasksService.findByIdInOrganization(taskId, tenantId);
+    if (!existingTask) throw new NotFoundException('Task not found or not in this organization');
+    await this.tasksService.assertUserCanViewTask(existingTask, tenantId, userId, req.user?.orgRole);
     const result = await this.tasksService.moveSubtask({
       sourceTaskId: taskId,
       subtaskId,
@@ -307,7 +339,11 @@ export class TasksController {
     @Param('subtaskId') subtaskId: string,
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
   ) {
+    const existingTask = await this.tasksService.findByIdInOrganization(taskId, tenantId);
+    if (!existingTask) throw new NotFoundException('Task not found or not in this organization');
+    await this.tasksService.assertUserCanViewTask(existingTask, tenantId, userId, req.user?.orgRole);
     const comments = await this.tasksService.getSubtaskComments(
       taskId,
       subtaskId,
@@ -323,8 +359,12 @@ export class TasksController {
     @Param('subtaskId') subtaskId: string,
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @Body() dto: CreateSubtaskCommentDto,
   ) {
+    const existingTask = await this.tasksService.findByIdInOrganization(taskId, tenantId);
+    if (!existingTask) throw new NotFoundException('Task not found or not in this organization');
+    await this.tasksService.assertUserCanViewTask(existingTask, tenantId, userId, req.user?.orgRole);
     const comment = await this.tasksService.addSubtaskComment(
       taskId,
       subtaskId,
@@ -343,8 +383,12 @@ export class TasksController {
     @Param('commentId') commentId: string,
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @Body() dto: UpdateSubtaskCommentDto,
   ) {
+    const existingTask = await this.tasksService.findByIdInOrganization(taskId, tenantId);
+    if (!existingTask) throw new NotFoundException('Task not found or not in this organization');
+    await this.tasksService.assertUserCanViewTask(existingTask, tenantId, userId, req.user?.orgRole);
     const comment = await this.tasksService.updateSubtaskComment(
       taskId,
       subtaskId,
@@ -363,7 +407,11 @@ export class TasksController {
     @Param('commentId') commentId: string,
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
   ): Promise<{ success: boolean }> {
+    const existingTask = await this.tasksService.findByIdInOrganization(taskId, tenantId);
+    if (!existingTask) throw new NotFoundException('Task not found or not in this organization');
+    await this.tasksService.assertUserCanViewTask(existingTask, tenantId, userId, req.user?.orgRole);
     await this.tasksService.deleteSubtaskComment(
       taskId,
       subtaskId,
@@ -377,10 +425,13 @@ export class TasksController {
   @Get(':id')
   async findOne(
     @Param('id') id: string,
-    @TenantId() tenantId?: string,
+    @TenantId() tenantId: string,
+    @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
   ): Promise<TaskResponseDto | null> {
-    const task = await this.tasksService.findByIdInOrganization(id, tenantId!);
+    const task = await this.tasksService.findByIdInOrganization(id, tenantId);
     if (!task) return null;
+    await this.tasksService.assertUserCanViewTask(task, tenantId, userId, req.user?.orgRole);
     return this.toResponse(task);
   }
 
@@ -391,10 +442,12 @@ export class TasksController {
     @Param('id') id: string,
     @TenantId() tenantId: string,
     @CurrentUserId() currentUserId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @Body() body: UpdateTaskAssigneeDto,
   ): Promise<TaskResponseDto | null> {
     const before = await this.tasksService.findByIdInOrganization(id, tenantId);
     if (!before) return null;
+    await this.tasksService.assertUserCanViewTask(before, tenantId, currentUserId, req.user?.orgRole);
 
     const patch =
       body.assigneeIds !== undefined
@@ -411,8 +464,14 @@ export class TasksController {
     @Param('id') id: string,
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
     @Body() dto: PatchTaskDto,
   ): Promise<TaskResponseDto> {
+    const existingTask = await this.tasksService.findByIdInOrganization(id, tenantId);
+    if (!existingTask) {
+      throw new NotFoundException('Task not found or not in this organization');
+    }
+    await this.tasksService.assertUserCanViewTask(existingTask, tenantId, userId, req.user?.orgRole);
     const task = await this.tasksService.update(id, tenantId, dto, userId);
     if (!task) {
       throw new NotFoundException('Task not found or not in this organization');
@@ -425,7 +484,13 @@ export class TasksController {
     @Param('id') id: string,
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
+    @Req() req: Request & { user?: { orgRole?: string } },
   ): Promise<{ success: boolean }> {
+    const existingTask = await this.tasksService.findByIdInOrganization(id, tenantId);
+    if (!existingTask) {
+      throw new NotFoundException('Task not found or not in this organization');
+    }
+    await this.tasksService.assertUserCanViewTask(existingTask, tenantId, userId, req.user?.orgRole);
     await this.tasksService.delete(id, tenantId, userId);
     return { success: true };
   }

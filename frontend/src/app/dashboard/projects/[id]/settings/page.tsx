@@ -5,6 +5,7 @@ import { useParams, useRouter } from "next/navigation";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchProject, updateProject, deleteProjectPermanently } from "@/services/api/projects.api";
 import { useTenant } from "@/context/tenant-context";
+import { useOrgRole } from "@/hooks/use-org-role";
 import { Button } from "@/components/ui/button";
 import { Card, CardContent, CardHeader, CardTitle } from "@/components/ui/card";
 import { ProjectRemoveDialog } from "@/components/projects/project-remove-dialog";
@@ -18,12 +19,24 @@ export default function ProjectSettingsPage() {
   const { orgId } = useTenant();
   const queryClient = useQueryClient();
   const { toast } = useToast();
+  const { isOwner, isAdmin } = useOrgRole();
+  const canManageProject = isOwner || isAdmin;
   const [removeDialogOpen, setRemoveDialogOpen] = useState(false);
 
   const { data: project } = useQuery({
     queryKey: ["project", id],
     queryFn: () => fetchProject(id),
     enabled: !!id && !!orgId,
+  });
+
+  const restrictMutation = useMutation({
+    mutationFn: (restrictMembersToAssignedTasks: boolean) =>
+      updateProject(id, { restrictMembersToAssignedTasks }),
+    onSuccess: () => {
+      queryClient.invalidateQueries({ queryKey: ["project", id] });
+      toast({ title: "Setting updated", variant: "success" });
+    },
+    onError: (err) => toast({ title: "Failed to update", description: parseApiError(err), variant: "error" }),
   });
 
   const archiveMutation = useMutation({
@@ -67,6 +80,39 @@ export default function ProjectSettingsPage() {
             <p className="text-sm font-medium">Visibility</p>
             <p className="text-sm text-muted-foreground">{project.visibility}</p>
           </div>
+        </CardContent>
+      </Card>
+
+      <Card>
+        <CardHeader>
+          <CardTitle className="text-base">Task visibility</CardTitle>
+          <p className="text-sm text-muted-foreground">
+            When on, contributors only see tasks assigned to them (or a subtask of theirs).
+            Project admins and workspace owners/admins always see everything.
+          </p>
+        </CardHeader>
+        <CardContent>
+          <label
+            className={`flex cursor-pointer items-start gap-2 rounded-md border border-border/50 bg-background/60 px-3 py-2.5 ${
+              !canManageProject ? "cursor-not-allowed opacity-60" : ""
+            }`}
+          >
+            <input
+              type="checkbox"
+              className="mt-0.5 h-3.5 w-3.5 rounded border-border"
+              checked={project.restrictMembersToAssignedTasks}
+              disabled={!canManageProject || restrictMutation.isPending}
+              onChange={(e) => restrictMutation.mutate(e.target.checked)}
+            />
+            <span className="space-y-0.5">
+              <span className="block text-sm font-medium text-foreground">
+                Restrict members to their assigned tasks
+              </span>
+              <span className="block text-xs text-muted-foreground">
+                Contributors on this project will only see tasks (and subtasks) assigned to them.
+              </span>
+            </span>
+          </label>
         </CardContent>
       </Card>
 
