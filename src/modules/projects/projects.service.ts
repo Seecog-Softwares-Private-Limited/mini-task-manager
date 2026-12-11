@@ -111,10 +111,45 @@ export class ProjectsService {
   }
 
   /**
+   * TenantGuard sets orgRole from the live membership row for normal (JWT)
+   * requests, but hardcodes it to 'member' for API-key requests regardless
+   * of the key owner's real role. Re-resolving from the DB here means an
+   * org owner/admin gets full visibility through an API key too, not just
+   * through the app.
+   */
+  private async resolveOrgRole(
+    organizationId: string,
+    userId: string,
+    orgRole?: string | null,
+  ): Promise<string> {
+    const membership = await this.organizationsService.getMembership(organizationId, userId);
+    return (membership?.role ?? orgRole ?? '').toLowerCase();
+  }
+
+  /**
+   * The actual visibility decision, shared by the single-project and batched
+   * checks below: org owner/admin and a project member with the 'ADMIN'
+   * project role always get full visibility; a project 'CONTRIBUTOR' is
+   * restricted once the project's toggle is on. `membership` is this user's
+   * row on this specific project (not org membership).
+   */
+  private decideScope(
+    role: string,
+    project: { restrictMembersToAssignedTasks: boolean },
+    membership: { role: string } | null,
+  ): { hasAccess: boolean; fullVisibility: boolean } {
+    if (role === 'owner') return { hasAccess: true, fullVisibility: true };
+    if (!membership) return { hasAccess: false, fullVisibility: false };
+    if (role === 'admin') return { hasAccess: true, fullVisibility: true };
+    if (!project.restrictMembersToAssignedTasks) return { hasAccess: true, fullVisibility: true };
+
+    const isProjectAdmin = (membership.role ?? '').toUpperCase() === 'ADMIN';
+    return { hasAccess: true, fullVisibility: isProjectAdmin };
+  }
+
+  /**
    * Whether the user may open this project, and whether they see every task in it
    * or only tasks assigned to them (when the project's restriction toggle is on).
-   * Org owner/admin and a project member with the 'ADMIN' project role always get
-   * full visibility; a project 'CONTRIBUTOR' is restricted once the toggle is on.
    */
   async getTaskVisibilityScope(
     organizationId: string,
@@ -125,17 +160,9 @@ export class ProjectsService {
     const project = await this.projectsRepository.findByIdAndOrganization(projectId, organizationId);
     if (!project) return { hasAccess: false, fullVisibility: false };
 
-    const role = (orgRole ?? '').toLowerCase();
-    if (role === 'owner') return { hasAccess: true, fullVisibility: true };
-
+    const role = await this.resolveOrgRole(organizationId, userId, orgRole);
     const membership = await this.projectMembersRepository.findByProjectAndUser(projectId, userId);
-    if (!membership) return { hasAccess: false, fullVisibility: false };
-
-    if (role === 'admin') return { hasAccess: true, fullVisibility: true };
-    if (!project.restrictMembersToAssignedTasks) return { hasAccess: true, fullVisibility: true };
-
-    const isProjectAdmin = (membership.role ?? '').toUpperCase() === 'ADMIN';
-    return { hasAccess: true, fullVisibility: isProjectAdmin };
+    return this.decideScope(role, project, membership);
   }
 
   /**
@@ -151,27 +178,15 @@ export class ProjectsService {
     userId: string,
     orgRole?: string | null,
   ): Promise<Map<string, { fullVisibility: boolean }>> {
-    const role = (orgRole ?? '').toLowerCase();
+    const role = await this.resolveOrgRole(organizationId, userId, orgRole);
     const allProjects = await this.projectsRepository.findByOrganization(organizationId);
-    const scopes = new Map<string, { fullVisibility: boolean }>();
-
-    if (role === 'owner') {
-      for (const project of allProjects) scopes.set(project.id, { fullVisibility: true });
-      return scopes;
-    }
-
     const memberships = await this.projectMembersRepository.findByUser(userId);
     const membershipByProjectId = new Map(memberships.map((m) => [m.projectId, m]));
 
+    const scopes = new Map<string, { fullVisibility: boolean }>();
     for (const project of allProjects) {
-      const membership = membershipByProjectId.get(project.id);
-      if (!membership) continue;
-      if (role === 'admin' || !project.restrictMembersToAssignedTasks) {
-        scopes.set(project.id, { fullVisibility: true });
-        continue;
-      }
-      const isProjectAdmin = (membership.role ?? '').toUpperCase() === 'ADMIN';
-      scopes.set(project.id, { fullVisibility: isProjectAdmin });
+      const scope = this.decideScope(role, project, membershipByProjectId.get(project.id) ?? null);
+      if (scope.hasAccess) scopes.set(project.id, { fullVisibility: scope.fullVisibility });
     }
     return scopes;
   }

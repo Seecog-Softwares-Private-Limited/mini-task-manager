@@ -15,7 +15,8 @@ import { TasksService } from './tasks.service';
 import { TaskNotificationsService } from './task-notifications.service';
 import { ProjectsRepository } from '../projects/repositories/projects.repository';
 import { ProjectsService } from '../projects/projects.service';
-import { taskOrSubtaskAssignedTo, templateOrSubtaskAssignedTo } from './utils/task-assignee.util';
+import { filterByProjectVisibility, taskOrSubtaskAssignedTo, templateOrSubtaskAssignedTo } from './utils/task-assignee.util';
+import { uuidBinaryTransformer } from '../../common/base.entity';
 import type { TaskEntity } from './entities/task.entity';
 import type { RecurringTaskTemplateEntity } from './entities/recurring-task-template.entity';
 import { generateUuid } from '../../common/utils/uuid.util';
@@ -163,6 +164,17 @@ export class RecurringTasksService {
    * When `projectId` is given, throws if the caller has no access to it at
    * all; otherwise returns the scope for every project they can access.
    */
+  /**
+   * Entity `projectId` columns always read back as lowercase-hyphenated via
+   * `uuidBinaryTransformer`, but a projectId arriving from a query string
+   * isn't normalized to that format. Canonicalizing here keeps Map lookups
+   * like `scopes.get(tpl.projectId)` matching regardless of the case the
+   * caller sent.
+   */
+  private canonicalProjectId(projectId: string): string {
+    return uuidBinaryTransformer.from(uuidBinaryTransformer.to(projectId)) as string;
+  }
+
   private async resolveVisibilityScopes(
     organizationId: string,
     userId: string,
@@ -170,6 +182,7 @@ export class RecurringTasksService {
     projectId?: string,
   ): Promise<Map<string, { fullVisibility: boolean }>> {
     if (projectId) {
+      const canonicalId = this.canonicalProjectId(projectId);
       const scope = await this.projectsService.getTaskVisibilityScope(
         organizationId,
         projectId,
@@ -179,22 +192,9 @@ export class RecurringTasksService {
       if (!scope.hasAccess) {
         throw new ForbiddenException('You do not have access to this project');
       }
-      return new Map([[projectId, { fullVisibility: scope.fullVisibility }]]);
+      return new Map([[canonicalId, { fullVisibility: scope.fullVisibility }]]);
     }
     return this.projectsService.getVisibleProjectScopes(organizationId, userId, orgRole);
-  }
-
-  private filterTemplatesForUser(
-    templates: RecurringTaskTemplateEntity[],
-    userId: string,
-    scopes: Map<string, { fullVisibility: boolean }>,
-  ): RecurringTaskTemplateEntity[] {
-    return templates.filter((tpl) => {
-      const scope = scopes.get(tpl.projectId);
-      if (!scope) return false;
-      if (scope.fullVisibility) return true;
-      return templateOrSubtaskAssignedTo(tpl, userId);
-    });
   }
 
   /** Resolve the canonical project/org pair required by tasks FK constraints. */
@@ -641,7 +641,7 @@ export class RecurringTasksService {
     orgRole?: string | null,
   ): Promise<{ tasks: import('./entities/task.entity').TaskEntity[]; overdueTaskIds: string[] }> {
     const scopes = await this.resolveVisibilityScopes(organizationId, userId, orgRole, projectId);
-    const fullVisibility = scopes.get(projectId)?.fullVisibility ?? false;
+    const fullVisibility = scopes.get(this.canonicalProjectId(projectId))?.fullVisibility ?? false;
 
     if (options?.sync !== false) {
       await this.syncBoardTasks(organizationId, projectId);
@@ -662,15 +662,15 @@ export class RecurringTasksService {
       ),
     ];
 
-    let tasks = await this.mergeBoardTasks(projectId, organizationId, overdueTaskIds);
-    if (!fullVisibility) {
-      tasks = tasks.filter((t) => taskOrSubtaskAssignedTo(t, userId));
-    }
+    const allTasks = await this.mergeBoardTasks(projectId, organizationId, overdueTaskIds);
 
+    // Status auto-repair must cover the whole board regardless of the caller's
+    // own visibility scope, so a restricted contributor's load still fixes
+    // other members' stale-status tasks the same way a full-visibility load would.
     const statusIdSet = new Set(validStatusIds.filter(Boolean));
     const fallbackStatusId = validStatusIds[0];
     if (statusIdSet.size > 0 && fallbackStatusId) {
-      const toFix = tasks.filter((task) => task.statusId && !statusIdSet.has(task.statusId));
+      const toFix = allTasks.filter((task) => task.statusId && !statusIdSet.has(task.statusId));
       await Promise.all(
         toFix.map(async (task) => {
           await this.tasksRepository.update(task.id, { statusId: fallbackStatusId });
@@ -678,6 +678,10 @@ export class RecurringTasksService {
         }),
       );
     }
+
+    const tasks = fullVisibility
+      ? allTasks
+      : allTasks.filter((t) => taskOrSubtaskAssignedTo(t, userId));
 
     return {
       tasks,
@@ -809,10 +813,11 @@ export class RecurringTasksService {
     orgRole?: string | null,
   ) {
     const scopes = await this.resolveVisibilityScopes(organizationId, userId, orgRole, projectId);
-    const templates = this.filterTemplatesForUser(
+    const templates = filterByProjectVisibility(
       await this.templatesRepository.findByOrganization(organizationId, projectId),
-      userId,
       scopes,
+      userId,
+      templateOrSubtaskAssignedTo,
     );
     const visibleTemplateIds = new Set(templates.map((t) => t.id));
     const occurrences = (
@@ -858,10 +863,11 @@ export class RecurringTasksService {
   ) {
     const rangeDays = Math.min(Math.max(Math.floor(days) || 30, 1), 365);
     const scopes = await this.resolveVisibilityScopes(organizationId, userId, orgRole, projectId);
-    const templates = this.filterTemplatesForUser(
+    const templates = filterByProjectVisibility(
       await this.templatesRepository.findByOrganization(organizationId, projectId),
-      userId,
       scopes,
+      userId,
+      templateOrSubtaskAssignedTo,
     );
 
     const now = new Date();
@@ -1033,10 +1039,11 @@ export class RecurringTasksService {
     orgRole?: string | null,
   ) {
     const scopes = await this.resolveVisibilityScopes(organizationId, userId, orgRole, query.projectId);
-    const templates = this.filterTemplatesForUser(
+    const templates = filterByProjectVisibility(
       await this.templatesRepository.findByOrganization(organizationId, query.projectId),
-      userId,
       scopes,
+      userId,
+      templateOrSubtaskAssignedTo,
     );
     const now = new Date();
     const items: Array<{
@@ -1199,10 +1206,25 @@ export class RecurringTasksService {
     if (!scope.hasAccess) {
       throw new ForbiddenException('You do not have access to this project');
     }
-    if (!scope.fullVisibility && !templateOrSubtaskAssignedTo(template, userId)) {
+    const occurrences = await this.occurrencesRepository.findByTemplate(templateId);
+    if (scope.fullVisibility) return occurrences;
+
+    // Restricted: an occurrence's live task can be reassigned independently
+    // of the template (normal task editing never touches the template), so
+    // check each occurrence's own current task assignee, not just the
+    // template's possibly-stale snapshot.
+    const assignedToTemplate = templateOrSubtaskAssignedTo(template, userId);
+    const tasks = await Promise.all(
+      occurrences.map((o) => (o.taskId ? this.tasksRepository.findById(o.taskId) : null)),
+    );
+    const visible = occurrences.filter((occurrence, i) => {
+      const task = tasks[i];
+      return task ? taskOrSubtaskAssignedTo(task, userId) : assignedToTemplate;
+    });
+    if (!assignedToTemplate && visible.length === 0) {
       throw new ForbiddenException('You do not have access to this recurring task');
     }
-    return this.occurrencesRepository.findByTemplate(templateId);
+    return visible;
   }
 
   async pauseTemplate(templateId: string, organizationId: string) {
@@ -1501,10 +1523,11 @@ export class RecurringTasksService {
   ) {
     const scopes = await this.resolveVisibilityScopes(organizationId, userId, orgRole, projectId);
     const visibleTemplateIds = new Set(
-      this.filterTemplatesForUser(
+      filterByProjectVisibility(
         await this.templatesRepository.findByOrganization(organizationId, projectId),
-        userId,
         scopes,
+        userId,
+        templateOrSubtaskAssignedTo,
       ).map((t) => t.id),
     );
     const occurrences = (

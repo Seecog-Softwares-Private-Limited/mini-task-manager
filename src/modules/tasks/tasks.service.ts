@@ -21,7 +21,7 @@ import { RecurringTasksService } from './recurring-tasks.service';
 import { OrgEventsService } from '../org-events/org-events.service';
 import { TaskNotificationsService } from './task-notifications.service';
 import { IssuesService } from '../issues/issues.service';
-import { taskOrSubtaskAssignedTo } from './utils/task-assignee.util';
+import { filterByProjectVisibility, taskOrSubtaskAssignedTo } from './utils/task-assignee.util';
 import {
   assigneeIdsForItem,
   coerceDueYmd,
@@ -275,7 +275,7 @@ export class TasksService {
       this.projectsService.findByOrganization(organizationId),
       this.projectsService.getVisibleProjectScopes(organizationId, userId, orgRole),
     ]);
-    const tasks = this.filterVisibleForUser(allTasks, scopes, userId);
+    const tasks = filterByProjectVisibility(allTasks, scopes, userId, taskOrSubtaskAssignedTo);
 
     const archived = new Set(
       projects
@@ -395,27 +395,6 @@ export class TasksService {
     });
   }
 
-  /**
-   * Drops tasks from projects the user has no access to at all, and — for a
-   * project where the restriction toggle limits them to their own work —
-   * tasks that aren't assigned to them or one of their subtasks. Tasks in a
-   * project with full visibility pass through untouched. Must run before
-   * any "mine"/"workspace" split, so a restricted contributor never sees the
-   * org-wide fallback leak everyone else's tasks.
-   */
-  private filterVisibleForUser(
-    tasks: TaskEntity[],
-    scopes: Map<string, { fullVisibility: boolean }>,
-    userId: string,
-  ): TaskEntity[] {
-    return tasks.filter((t) => {
-      const scope = scopes.get(t.projectId);
-      if (!scope) return false;
-      if (scope.fullVisibility) return true;
-      return taskOrSubtaskAssignedTo(t, userId);
-    });
-  }
-
   private filterMineExcludingArchived(
     tasks: TaskEntity[],
     projects: Array<{ id: string; isArchived?: boolean }>,
@@ -475,7 +454,7 @@ export class TasksService {
       this.projectsService.findByOrganization(organizationId),
       this.projectsService.getVisibleProjectScopes(organizationId, userId, orgRole),
     ]);
-    const tasks = this.filterVisibleForUser(allTasks, scopes, userId);
+    const tasks = filterByProjectVisibility(allTasks, scopes, userId, taskOrSubtaskAssignedTo);
 
     // Match Home/project boards: show workspace tasks, not only assignee matches.
     // (Many tasks have no assignee — assignee-only made Tasks look empty.)

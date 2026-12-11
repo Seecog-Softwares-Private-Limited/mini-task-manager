@@ -40,6 +40,27 @@ export function taskOrSubtaskAssignedTo(task: TaskEntity, userId: string): boole
   return subtaskAssigneeUserIds(task).includes(target);
 }
 
+/**
+ * Shared project-visibility filter: drops items whose project the user has
+ * no access to at all, passes through items in a fully-visible project, and
+ * otherwise keeps only items the user is assigned to. Used for both tasks
+ * and recurring templates so the "missing scope -> exclude" /
+ * "fullVisibility -> include" gate lives in exactly one place.
+ */
+export function filterByProjectVisibility<T extends { projectId: string }>(
+  items: T[],
+  scopes: Map<string, { fullVisibility: boolean }>,
+  userId: string,
+  isAssignedTo: (item: T, userId: string) => boolean,
+): T[] {
+  return items.filter((item) => {
+    const scope = scopes.get(item.projectId);
+    if (!scope) return false;
+    if (scope.fullVisibility) return true;
+    return isAssignedTo(item, userId);
+  });
+}
+
 /** True if the user is assigned to the recurring template itself, or to any of its template subtasks. */
 export function templateOrSubtaskAssignedTo(
   template: RecurringTaskTemplateEntity,
