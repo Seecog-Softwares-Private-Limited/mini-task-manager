@@ -9,6 +9,7 @@ import {
   Param,
   UseGuards,
   Logger,
+  ForbiddenException,
 } from '@nestjs/common';
 import { SkipThrottle } from '@nestjs/throttler';
 import { ProjectsService } from './projects.service';
@@ -233,6 +234,12 @@ export class ProjectsController {
       userId!,
       membership?.role,
     );
+    if (dto.restrictMembersToAssignedTasks !== undefined) {
+      const role = (membership?.role ?? '').toLowerCase();
+      if (role !== 'owner' && role !== 'admin') {
+        throw new ForbiddenException('Only workspace owners/admins can change this setting');
+      }
+    }
     const project = await this.projectsService.update(id, tenantId!, dto, userId);
     return this.toResponse(project);
   }
