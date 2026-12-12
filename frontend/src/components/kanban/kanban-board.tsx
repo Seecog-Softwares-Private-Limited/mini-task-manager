@@ -305,6 +305,7 @@ function DraggableCard(props: {
   statuses?: WorkflowStatus[];
   quickActions?: TaskCardQuickActions;
   isMoving?: boolean;
+  settled?: boolean;
   isSelected?: boolean;
   isSelectionMode?: boolean;
   onToggleSelect?: (taskId: string) => void;
@@ -335,7 +336,8 @@ function DraggableCard(props: {
       className={cn(
         "transition-all duration-200",
         canDrag && "cursor-grab active:cursor-grabbing",
-        isDragging && "opacity-20 scale-95 pointer-events-none"
+        isDragging && "opacity-20 scale-95 pointer-events-none",
+        props.settled && "animate-card-settle"
       )}
       style={{ touchAction: "none" }}
     >
@@ -514,6 +516,7 @@ function DroppableColumn({
   collapsed,
   onToggleCollapse,
   movingTaskId,
+  settledTaskId,
   isSelectionMode,
   selectedIds,
   onToggleSelect,
@@ -540,6 +543,7 @@ function DroppableColumn({
   collapsed?: boolean;
   onToggleCollapse?: (statusId: string) => void;
   movingTaskId?: string | null;
+  settledTaskId?: string | null;
   isSelectionMode?: boolean;
   selectedIds?: Set<string>;
   onToggleSelect?: (taskId: string) => void;
@@ -599,6 +603,7 @@ function DroppableColumn({
       statuses={allStatuses}
       quickActions={quickActions}
       isMoving={movingTaskId === task.id}
+      settled={settledTaskId === task.id}
       isSelected={selectedIds?.has(task.id)}
       isSelectionMode={isSelectionMode}
       onToggleSelect={onToggleSelect}
@@ -930,6 +935,8 @@ export function KanbanBoard({
 }: KanbanBoardProps) {
   const [activeId, setActiveId] = useState<string | null>(null);
   const [overColumnId, setOverColumnId] = useState<string | null>(null);
+  const [settledTaskId, setSettledTaskId] = useState<string | null>(null);
+  const settleTimerRef = useRef<ReturnType<typeof setTimeout> | null>(null);
 
   const sensors = useSensors(
     useSensor(PointerSensor, { activationConstraint: { distance: 8 } }),
@@ -1002,10 +1009,19 @@ export function KanbanBoard({
       const fromStatusId = fromData?.statusId ?? null;
       if (toStatusId && toStatusId !== fromStatusId) {
         onMoveTask(taskId, fromStatusId, toStatusId);
+        if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+        setSettledTaskId(taskId);
+        settleTimerRef.current = setTimeout(() => setSettledTaskId(null), 450);
       }
     },
     [onMoveTask]
   );
+
+  useEffect(() => {
+    return () => {
+      if (settleTimerRef.current) clearTimeout(settleTimerRef.current);
+    };
+  }, []);
 
   const handleDragCancel = useCallback(() => {
     setActiveId(null);
@@ -1050,6 +1066,7 @@ export function KanbanBoard({
             collapsed={collapsedColumns?.[status.id]}
             onToggleCollapse={onToggleColumnCollapse}
             movingTaskId={movingTaskId}
+            settledTaskId={settledTaskId}
             isSelectionMode={isSelectionMode}
             selectedIds={selectedIds}
             onToggleSelect={onToggleSelect}

@@ -748,6 +748,21 @@ export function TaskCard({
     setLocalAssignees(initialAssignees);
   }, [initialAssignees]);
 
+  /** One-time flash on the accent rail when priority or due date change, so an update is noticeable without a full re-render flash. */
+  const [accentPulse, setAccentPulse] = useState(false);
+  const prevPriorityRef = useRef(task.priority);
+  const prevDueDateRef = useRef(task.dueDate);
+  useEffect(() => {
+    const priorityChanged = prevPriorityRef.current !== task.priority;
+    const dueDateChanged = prevDueDateRef.current !== task.dueDate;
+    prevPriorityRef.current = task.priority;
+    prevDueDateRef.current = task.dueDate;
+    if (!priorityChanged && !dueDateChanged) return;
+    setAccentPulse(true);
+    const timer = setTimeout(() => setAccentPulse(false), 700);
+    return () => clearTimeout(timer);
+  }, [task.priority, task.dueDate]);
+
   const checklistTotal =
     subtaskInfo?.total ??
     task.checklistTotal ??
@@ -831,7 +846,7 @@ export function TaskCard({
               !isCompleted && "hover:border-slate-300/70 hover:shadow-[0_6px_20px_-6px_rgba(15,23,42,0.14)]"
             ),
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/25 focus-visible:ring-offset-2",
-        isOverlay && "scale-[1.02] shadow-lg ring-2 ring-violet-400/30",
+        isOverlay && "animate-card-grab shadow-lg ring-2 ring-violet-400/30",
         isSelected && "border-violet-400/40 bg-violet-50/30 ring-2 ring-violet-400/20 dark:bg-violet-500/5",
         isMoving && "opacity-65",
         task.id.startsWith("temp-") && "border-dashed",
@@ -853,6 +868,7 @@ export function TaskCard({
           className={cn(
             "pointer-events-none absolute bottom-3 left-0 top-3 w-1 rounded-r-full",
             leftAccentClass,
+            accentPulse && "animate-accent-pulse",
           )}
           aria-hidden
         />
