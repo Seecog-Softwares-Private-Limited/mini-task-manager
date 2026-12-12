@@ -743,6 +743,17 @@ function DroppableColumn({
           COLUMN_SCROLL
         )}
       >
+        {/*
+          Drop placeholder, shown at the top of the list rather than after the
+          cards — a column with many cards already scrolled the "after cards"
+          position off-screen, making a drag-over look like it did nothing.
+        */}
+        {isActiveTarget && tasks.length > 0 && (
+          <div className="shrink-0 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center transition-all animate-in fade-in slide-in-from-top-1 duration-200">
+            <p className="text-xs text-primary/60 font-medium">Drop here</p>
+          </div>
+        )}
+
         {recurring.length > 0 ? (
           <div className="flex flex-col gap-2.5">
             {showSections ? <ColumnSectionHeader label="Recurring" count={recurring.length} /> : null}
@@ -783,8 +794,8 @@ function DroppableColumn({
           </div>
         )}
 
-        {/* Drop placeholder */}
-        {isActiveTarget && (
+        {/* Drop placeholder for an empty column */}
+        {isActiveTarget && tasks.length === 0 && (
           <div className="rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center transition-all animate-in fade-in slide-in-from-top-1 duration-200">
             <p className="text-xs text-primary/60 font-medium">Drop here</p>
           </div>
