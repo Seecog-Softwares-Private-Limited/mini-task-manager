@@ -1,6 +1,6 @@
 "use client";
 
-import { useCallback, useMemo, useState, useRef, useEffect } from "react";
+import { useCallback, useMemo, useState, useRef, useEffect, type ReactNode } from "react";
 import { applyBoardSorting } from "@/lib/board-sort";
 import {
   DndContext,
@@ -46,7 +46,7 @@ import {
 import type { BoardPermissions } from "@/hooks/use-board-permissions";
 import { canUserMoveTask } from "@/lib/task-assignees";
 import { TaskCard as EnterpriseTaskCard, getWorkflowStatusCategory } from "@/components/kanban/task-card";
-import { partitionBoardTasks } from "@/lib/recurrence-display";
+import { partitionBoardTasks, isRecurringTask } from "@/lib/recurrence-display";
 import {
   getRecurringColumnHint,
   getRecurringEmptyColumnMessage,
@@ -497,6 +497,16 @@ function ColumnSectionHeader({ label, count }: { label: string; count: number })
   );
 }
 
+/** Precise drop-position indicator — shows exactly where the dragged card will land among its new siblings. */
+function DropInsertionLine() {
+  return (
+    <div className="relative my-0.5 h-0.5 shrink-0 animate-in fade-in slide-in-from-left-1 duration-150" aria-hidden>
+      <div className="absolute inset-y-0 left-1.5 right-0 rounded-full bg-gradient-to-r from-violet-500 via-violet-500/70 to-violet-500/0 shadow-[0_0_6px_rgba(167,139,250,0.7)]" />
+      <div className="absolute -left-0 -top-[3px] h-2 w-2 rounded-full bg-violet-500 shadow-[0_0_6px_rgba(167,139,250,0.85)]" />
+    </div>
+  );
+}
+
 // ─── Droppable Column ─────────────────────────────────────────
 
 function DroppableColumn({
@@ -512,6 +522,7 @@ function DroppableColumn({
   allStatuses,
   quickActions,
   activeOverColumnId,
+  insertionMarker,
   wipLimit,
   collapsed,
   onToggleCollapse,
@@ -539,6 +550,8 @@ function DroppableColumn({
   allStatuses?: WorkflowStatus[];
   quickActions?: TaskCardQuickActions;
   activeOverColumnId?: string | null;
+  /** Where the dragged card will land if dropped in this column right now, or null when it's not the drag target. */
+  insertionMarker?: { section: "recurring" | "oneTime"; index: number } | null;
   wipLimit?: number;
   collapsed?: boolean;
   onToggleCollapse?: (statusId: string) => void;
@@ -614,6 +627,22 @@ function DroppableColumn({
       cardIndex={cardIndex}
     />
   );
+
+  /** Renders a section's cards with the precise drop-position line spliced in, when this column is the active drag target for that section. */
+  const renderSectionCards = (
+    sectionTasks: Task[],
+    sectionKey: "recurring" | "oneTime",
+    cardIndexOffset: number
+  ) => {
+    const marker = insertionMarker?.section === sectionKey ? insertionMarker.index : null;
+    const nodes: ReactNode[] = [];
+    if (marker === 0) nodes.push(<DropInsertionLine key="insert-0" />);
+    sectionTasks.forEach((task, index) => {
+      nodes.push(renderTaskCard(task, cardIndexOffset + index));
+      if (marker === index + 1) nodes.push(<DropInsertionLine key={`insert-${index + 1}`} />);
+    });
+    return nodes;
+  };
 
   // Collapsed state
   if (collapsed) {
@@ -744,26 +773,22 @@ function DroppableColumn({
         )}
       >
         {/*
-          Drop placeholder, shown at the top of the list rather than after the
-          cards — a column with many cards already scrolled the "after cards"
-          position off-screen, making a drag-over look like it did nothing.
+          For a non-empty column, precise per-card insertion lines (below)
+          replace a blanket banner — a column-wide "Drop here" box doesn't
+          say where among the cards the task will land, and on a long,
+          scrolled column it can scroll off-screen and look like dragging
+          over did nothing.
         */}
-        {isActiveTarget && tasks.length > 0 && (
-          <div className="shrink-0 rounded-xl border-2 border-dashed border-primary/30 bg-primary/5 p-4 text-center transition-all animate-in fade-in slide-in-from-top-1 duration-200">
-            <p className="text-xs text-primary/60 font-medium">Drop here</p>
-          </div>
-        )}
-
-        {recurring.length > 0 ? (
+        {recurring.length > 0 || insertionMarker?.section === "recurring" ? (
           <div className="flex flex-col gap-2.5">
             {showSections ? <ColumnSectionHeader label="Recurring" count={recurring.length} /> : null}
-            {recurring.map((task, index) => renderTaskCard(task, index))}
+            {renderSectionCards(recurring, "recurring", 0)}
           </div>
         ) : null}
-        {oneTime.length > 0 ? (
+        {oneTime.length > 0 || insertionMarker?.section === "oneTime" ? (
           <div className="flex flex-col gap-2.5">
             {showSections ? <ColumnSectionHeader label="Tasks" count={oneTime.length} /> : null}
-            {oneTime.map((task, index) => renderTaskCard(task, recurring.length + index))}
+            {renderSectionCards(oneTime, "oneTime", recurring.length)}
           </div>
         ) : null}
 
@@ -995,6 +1020,33 @@ export function KanbanBoard({
     return result;
   }, [tasksByStatus, filters, boardVariant, statusTypeById]);
 
+  /**
+   * Where the dragged task will actually land in the hovered column, under
+   * the board's current sort — not the cursor's position. Cards aren't
+   * manually reorderable (order always comes from sort), so this is the only
+   * "landing spot" that isn't fiction.
+   */
+  const overInsertion = useMemo<{ section: "recurring" | "oneTime"; index: number } | null>(() => {
+    if (!activeTask || !overColumnId) return null;
+    const columnTasks = filteredTasksByStatus[overColumnId] ?? [];
+    const hypotheticalActive: Task = { ...activeTask, statusId: overColumnId };
+    const { recurring, oneTime } = partitionBoardTasks(columnTasks);
+    const section: "recurring" | "oneTime" = isRecurringTask(hypotheticalActive) ? "recurring" : "oneTime";
+    const sectionTasks = (section === "recurring" ? recurring : oneTime).filter(
+      (t) => t.id !== hypotheticalActive.id
+    );
+    const effectiveFilters =
+      boardVariant === "recurring" ? { ...filters, recurrence: "all" as const } : filters;
+    const sorted = applyBoardSorting(
+      [...sectionTasks, hypotheticalActive],
+      effectiveFilters.sortBy,
+      effectiveFilters.sortDir,
+      { statusTypeById }
+    );
+    const index = sorted.findIndex((t) => t.id === hypotheticalActive.id);
+    return { section, index: index === -1 ? sorted.length : index };
+  }, [activeTask, overColumnId, filteredTasksByStatus, filters, boardVariant, statusTypeById]);
+
   const handleDragStart = useCallback((e: DragStartEvent) => {
     setActiveId(e.active.id as string);
   }, []);
@@ -1073,6 +1125,7 @@ export function KanbanBoard({
             allStatuses={statuses}
             quickActions={quickActions}
             activeOverColumnId={overColumnId}
+            insertionMarker={status.id === overColumnId ? overInsertion : null}
             wipLimit={wipLimits?.[status.id]}
             collapsed={collapsedColumns?.[status.id]}
             onToggleCollapse={onToggleColumnCollapse}
