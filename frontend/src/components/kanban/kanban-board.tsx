@@ -799,7 +799,7 @@ function DroppableColumn({
         {tasks.length === 0 && !isActiveTarget && (
           <div
             className={cn(
-              "flex flex-1 items-center justify-center rounded-xl border-2 border-dashed p-5",
+              "flex flex-1 items-center justify-center rounded-xl border-2 border-dashed p-5 animate-in fade-in duration-300",
               isRecurringBoard
                 ? "border-border/35 bg-background/40"
                 : "border-muted-foreground/10"
