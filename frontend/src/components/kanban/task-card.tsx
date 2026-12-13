@@ -609,6 +609,8 @@ interface TaskCardProps {
   task: TaskCardTask;
   isOverlay?: boolean;
   isMoving?: boolean;
+  /** True briefly after this card lands in a new column via drag-and-drop — suppresses the mount entrance animation so it doesn't fight the settle bounce. */
+  settled?: boolean;
   isSelected?: boolean;
   isSelectionMode?: boolean;
   commentCount?: number;
@@ -625,7 +627,7 @@ interface TaskCardProps {
   onToggleSelect?: (taskId: string) => void;
   recurringBoardMode?: boolean;
   recurringTemplate?: RecurringTemplateSummary;
-  /** Stagger entrance animation on recurring board */
+  /** Staggers the mount entrance animation (recurring board and default board alike) */
   cardIndex?: number;
   recurringTemplateMap?: Record<string, RecurringTemplateSummary>;
 }
@@ -634,6 +636,7 @@ export function TaskCard({
   task,
   isOverlay,
   isMoving,
+  settled,
   isSelected,
   isSelectionMode,
   commentCount = 0,
@@ -652,6 +655,14 @@ export function TaskCard({
   cardIndex = 0,
   recurringTemplateMap,
 }: TaskCardProps) {
+  /**
+   * `settled` flips back to false ~450ms after a drag-driven mount (see
+   * handleDragEnd's timer) — reading it live would toggle animation-name
+   * from none to slide-up at that point and replay the entrance well after
+   * the settle bounce. Capture the value only once, at this instance's
+   * first render, so a card dragged in never gets the entrance animation.
+   */
+  const skipEntranceAnimation = useRef(settled).current;
   const canManageTask =
     !!permissions?.canEditTask ||
     canUserEditTaskFully(task, currentUserId, false);
@@ -843,7 +854,8 @@ export function TaskCard({
           : cn(
               "transition-[box-shadow,transform,border-color,opacity] duration-200 ease-out",
               "hover:-translate-y-0.5",
-              !isCompleted && "hover:border-slate-300/70 hover:shadow-[0_6px_20px_-6px_rgba(15,23,42,0.14)]"
+              !isCompleted && "hover:border-slate-300/70 hover:shadow-[0_6px_20px_-6px_rgba(15,23,42,0.14)]",
+              !isOverlay && !skipEntranceAnimation && "animate-slide-up"
             ),
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/25 focus-visible:ring-offset-2",
         isOverlay && "animate-card-grab shadow-lg ring-2 ring-violet-400/30",
@@ -855,9 +867,13 @@ export function TaskCard({
         !canWorkflowEdit && "cursor-default hover:translate-y-0 hover:shadow-sm",
       )}
       style={
-        recurringBoardMode && !isOverlay
-          ? { animationDelay: `${Math.min(cardIndex, 10) * 55}ms` }
-          : undefined
+        isOverlay
+          ? undefined
+          : recurringBoardMode
+            ? { animationDelay: `${Math.min(cardIndex, 10) * 55}ms` }
+            : !skipEntranceAnimation
+              ? { animationDelay: `${Math.min(cardIndex, 16) * 25}ms` }
+              : undefined
       }
       data-cy={`task-card-${task.id}`}
       aria-label={`Open task ${task.title}`}

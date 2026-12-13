@@ -234,6 +234,7 @@ function TaskCard({
   boardColumnStatus,
   quickActions,
   isMoving,
+  settled,
   isSelected,
   isSelectionMode,
   onToggleSelect,
@@ -255,6 +256,7 @@ function TaskCard({
   boardColumnStatus?: WorkflowStatus;
   quickActions?: TaskCardQuickActions;
   isMoving?: boolean;
+  settled?: boolean;
   isSelected?: boolean;
   isSelectionMode?: boolean;
   onToggleSelect?: (taskId: string) => void;
@@ -278,6 +280,7 @@ function TaskCard({
       boardColumnStatus={boardColumnStatus}
       quickActions={quickActions}
       isMoving={isMoving}
+      settled={settled}
       isSelected={isSelected}
       isSelectionMode={isSelectionMode}
       onToggleSelect={onToggleSelect}
