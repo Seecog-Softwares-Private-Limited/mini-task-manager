@@ -2,6 +2,7 @@
 
 import { cn } from "@/lib/utils";
 import { APP_CHIP_BASE, APP_CHIP_ICON } from "@/lib/ui/design-tokens";
+import { useCountUp } from "@/hooks/use-count-up";
 import type { BoardStats } from "./kanban-board";
 import { AlertCircle, CheckCircle2, Clock, ListTodo, Repeat } from "lucide-react";
 import {
@@ -101,6 +102,13 @@ export function BoardStatsBar({
   onRecurringFilterClick,
   hideRecurringStat = false,
 }: BoardStatsBarProps) {
+  const total = useCountUp(stats.total);
+  const inProgress = useCountUp(stats.inProgress);
+  const overdue = useCountUp(stats.overdue);
+  const completed = useCountUp(stats.completed);
+  const completedPercent = useCountUp(stats.completedPercent);
+  const recurring = useCountUp(stats.recurring);
+
   const overdueTone: StatItem["tone"] =
     stats.overdue > 0 ? (stats.overdue >= 5 ? "warning" : "amber") : "neutral";
 
@@ -115,7 +123,7 @@ export function BoardStatsBar({
     {
       key: "total",
       label: "Total",
-      value: stats.total,
+      value: total,
       icon: ListTodo,
       tone: "neutral",
       tooltip: `${stats.total} total task${stats.total !== 1 ? "s" : ""} on this board`,
@@ -123,7 +131,7 @@ export function BoardStatsBar({
     {
       key: "in-progress",
       label: "In progress",
-      value: stats.inProgress,
+      value: inProgress,
       icon: Clock,
       tone: stats.inProgress > 0 ? "amber" : "neutral",
       tooltip: `${stats.inProgress} task${stats.inProgress !== 1 ? "s" : ""} currently in progress`,
@@ -131,7 +139,7 @@ export function BoardStatsBar({
     {
       key: "overdue",
       label: "Overdue",
-      value: stats.overdue,
+      value: overdue,
       icon: AlertCircle,
       tone: overdueTone,
       tooltip:
@@ -142,7 +150,7 @@ export function BoardStatsBar({
     {
       key: "done",
       label: "Done",
-      value: `${stats.completedPercent}%`,
+      value: `${completedPercent}%`,
       icon: CheckCircle2,
       tone: doneTone,
       tooltip: `${stats.completed} of ${stats.total} tasks completed (${stats.completedPercent}%)`,
@@ -152,7 +160,7 @@ export function BoardStatsBar({
           {
             key: "recurring",
             label: "Recurring",
-            value: stats.recurring,
+            value: recurring,
             icon: Repeat,
             tone: "indigo" as const,
             tooltip: `${stats.recurring} recurring occurrence${stats.recurring !== 1 ? "s" : ""}`,
@@ -171,7 +179,7 @@ export function BoardStatsBar({
 
   const progressLabel =
     stats.total > 0
-      ? `${stats.completedPercent}% done · ${stats.completed}/${stats.total} tasks`
+      ? `${completedPercent}% done · ${completed}/${stats.total} tasks`
       : null;
 
   return (
@@ -205,7 +213,7 @@ export function BoardStatsBar({
                       "h-full rounded-full transition-all duration-500 ease-out",
                       getProgressColor(stats.completedPercent)
                     )}
-                    style={{ width: `${Math.min(stats.completedPercent, 100)}%` }}
+                    style={{ width: `${Math.min(completedPercent, 100)}%` }}
                   />
                 </div>
                 <span className="truncate text-[11px] font-medium tabular-nums text-muted-foreground">
