@@ -318,7 +318,7 @@ export default function ProjectBoardPage() {
       });
       return { previous: prev };
     },
-    onSuccess: (updated, vars) => {
+    onSuccess: (updated, vars, context) => {
       if (updated?.id) {
         queryClient.setQueryData<{ data: Task[] }>(["tasks", id], (old) => {
           if (!old) return old;
@@ -331,6 +331,13 @@ export default function ProjectBoardPage() {
       }
       const toName = statuses.find((s) => s.id === vars.statusId)?.name ?? "new column";
       toast({ title: "Task moved", description: `Moved to ${toName}`, variant: "success" });
+
+      const toType = statuses.find((s) => s.id === vars.statusId)?.type;
+      const fromStatusId = context?.previous?.data.find((t) => t.id === vars.taskId)?.statusId;
+      const fromType = statuses.find((s) => s.id === fromStatusId)?.type;
+      if (toType === "DONE" && fromType !== "DONE") {
+        triggerTaskCreatedCelebration();
+      }
     },
     onError: (err, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(["tasks", id], context.previous);
@@ -441,7 +448,7 @@ export default function ProjectBoardPage() {
       });
       return { previous: prev };
     },
-    onSuccess: (updated, vars) => {
+    onSuccess: (updated, vars, context) => {
       if (!updated?.id) return;
       queryClient.setQueryData<{ data: Task[] }>(["tasks", id], (old) => {
         if (!old) return old;
@@ -451,6 +458,13 @@ export default function ProjectBoardPage() {
         };
       });
       queryClient.setQueryData(["task", vars.taskId], updated);
+
+      const toType = statuses.find((s) => s.id === vars.statusId)?.type;
+      const fromStatusId = context?.previous?.data.find((t) => t.id === vars.taskId)?.statusId;
+      const fromType = statuses.find((s) => s.id === fromStatusId)?.type;
+      if (toType === "DONE" && fromType !== "DONE") {
+        triggerTaskCreatedCelebration();
+      }
     },
     onError: (_err, _vars, context) => {
       if (context?.previous) queryClient.setQueryData(["tasks", id], context.previous);
@@ -483,6 +497,9 @@ export default function ProjectBoardPage() {
         title: vars.type === "skip" ? "Next occurrence skipped" : "Occurrence completed",
         variant: "success",
       });
+      if (vars.type === "complete") {
+        triggerTaskCreatedCelebration();
+      }
     },
     onError: (err) => {
       toast({

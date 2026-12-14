@@ -413,7 +413,7 @@ export default function TasksPage() {
       });
       return { previous: prev };
     },
-    onSuccess: (updated, { taskId }) => {
+    onSuccess: (updated, { taskId, statusId }, ctx) => {
       if (!updated?.id) return;
       queryClient.setQueryData<{ data: Task[] }>(["tasks", selectedProjectId], (old) => {
         if (!old) return old;
@@ -423,6 +423,13 @@ export default function TasksPage() {
         };
       });
       queryClient.setQueryData(["task", taskId], updated);
+
+      const toType = statuses.find((s) => s.id === statusId)?.type;
+      const fromStatusId = ctx?.previous?.data.find((t) => t.id === taskId)?.statusId;
+      const fromType = statuses.find((s) => s.id === fromStatusId)?.type;
+      if (toType === "DONE" && fromType !== "DONE") {
+        triggerTaskCreatedCelebration();
+      }
     },
     onError: (err, _vars, ctx) => {
       if (ctx?.previous) queryClient.setQueryData(["tasks", selectedProjectId], ctx.previous);
@@ -465,7 +472,7 @@ export default function TasksPage() {
       });
       return { previous: prev };
     },
-    onSuccess: (updated, { taskId }) => {
+    onSuccess: (updated, { taskId, statusId }, ctx) => {
       if (!updated?.id) return;
       queryClient.setQueryData<{ data: Task[] }>(["tasks", selectedProjectId], (old) => {
         if (!old) return old;
@@ -475,6 +482,13 @@ export default function TasksPage() {
         };
       });
       queryClient.setQueryData(["task", taskId], updated);
+
+      const toType = statuses.find((s) => s.id === statusId)?.type;
+      const fromStatusId = ctx?.previous?.data.find((t) => t.id === taskId)?.statusId;
+      const fromType = statuses.find((s) => s.id === fromStatusId)?.type;
+      if (toType === "DONE" && fromType !== "DONE") {
+        triggerTaskCreatedCelebration();
+      }
     },
     onError: (err, _vars, ctx) => {
       if (ctx?.previous) queryClient.setQueryData(["tasks", selectedProjectId], ctx.previous);
@@ -507,6 +521,9 @@ export default function TasksPage() {
         title: vars.type === "skip" ? "Next occurrence skipped" : "Occurrence completed",
         variant: "success",
       });
+      if (vars.type === "complete") {
+        triggerTaskCreatedCelebration();
+      }
     },
     onError: (err) => {
       toast({

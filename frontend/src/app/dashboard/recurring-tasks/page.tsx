@@ -532,7 +532,7 @@ export default function RecurringTasksPage() {
       setOverdueTaskIds((ids) => ids.filter((id) => id !== taskId));
       return { previous: prev };
     },
-    onSuccess: (updated, { taskId }) => {
+    onSuccess: (updated, { taskId, statusId }, ctx) => {
       if (!updated?.id) return;
       queryClient.setQueryData<RecurringBoardResponse>(boardQueryKey, (old) => {
         if (!old) return old;
@@ -543,6 +543,13 @@ export default function RecurringTasksPage() {
       });
       queryClient.setQueryData(["task", taskId], updated);
       queryClient.invalidateQueries({ queryKey: ["recurring-summary"] });
+
+      const toType = statuses.find((s) => s.id === statusId)?.type;
+      const fromStatusId = ctx?.previous?.tasks.find((t) => t.id === taskId)?.statusId;
+      const fromType = statuses.find((s) => s.id === fromStatusId)?.type;
+      if (toType === "DONE" && fromType !== "DONE") {
+        triggerTaskCreatedCelebration();
+      }
     },
     onError: (err, _vars, ctx) => {
       if (ctx?.previous) queryClient.setQueryData(boardQueryKey, ctx.previous);
@@ -738,6 +745,9 @@ export default function RecurringTasksPage() {
         title: vars.type === "skip" ? "Next run skipped" : "Run completed",
         variant: "success",
       });
+      if (vars.type === "complete") {
+        triggerTaskCreatedCelebration();
+      }
     },
     onError: (err) => {
       toast({
@@ -773,6 +783,7 @@ export default function RecurringTasksPage() {
         queryClient.invalidateQueries({ queryKey: ["task", task.id] });
       }
       toast({ title: "Day completed", variant: "success" });
+      triggerTaskCreatedCelebration();
     },
     onError: (err) => {
       toast({

@@ -30,6 +30,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { DropdownScrollList } from "@/components/ui/dropdown-scroll-list";
+import { useTaskCreatedCelebration } from "@/components/tasks/task-create-celebration";
 import { parseApiError } from "@/services/api/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useOrgRole } from "@/hooks/use-org-role";
@@ -364,6 +365,7 @@ export function TaskDetailModal({
   initialSubtaskId = null,
 }: TaskDetailModalProps) {
   const queryClient = useQueryClient();
+  const { triggerTaskCreatedCelebration, celebrationLayer } = useTaskCreatedCelebration();
   const syncTaskIntoListCache = React.useCallback(
     (nextTask: Task) => {
       queryClient.setQueryData<PaginatedResult<Task> | undefined>(
@@ -793,7 +795,7 @@ export function TaskDetailModal({
       }
       return { previous };
     },
-    onSuccess: (updated) => {
+    onSuccess: (updated, _payload, ctx) => {
       if (!updated?.id) {
         toast({
           title: "Could not update task",
@@ -806,6 +808,12 @@ export function TaskDetailModal({
       syncTaskIntoListCache(updated);
       onTaskUpdated?.(updated);
       toast({ title: "Task updated", variant: "success" });
+
+      const prevType = statuses.find((s) => s.id === ctx?.previous?.statusId)?.type;
+      const nextType = statuses.find((s) => s.id === updated.statusId)?.type;
+      if (nextType === "DONE" && prevType !== "DONE") {
+        triggerTaskCreatedCelebration();
+      }
     },
     onError: (err, _payload, ctx) => {
       if (ctx?.previous) {
@@ -871,6 +879,7 @@ export function TaskDetailModal({
       toast({ title: "Recurring occurrence completed", variant: "success" });
       setCompletePromptOpen(false);
       setPendingDoneStatusId(null);
+      triggerTaskCreatedCelebration();
     },
     onError: (err) => {
       toast({
@@ -1272,6 +1281,7 @@ export function TaskDetailModal({
 
   return (
     <>
+    {celebrationLayer}
     <Sheet open={open} onOpenChange={onOpenChange}>
       <SheetContent
         side="right"
