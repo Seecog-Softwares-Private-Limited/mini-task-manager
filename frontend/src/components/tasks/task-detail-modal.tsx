@@ -1627,7 +1627,7 @@ export function TaskDetailModal({
                           </p>
                         </div>
                       </div>
-                      <div className="flex items-end gap-2.5">
+                      <div className="flex items-center gap-3.5">
                         <div className="flex w-full flex-col gap-2 sm:max-w-[220px] sm:flex-none">
                           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
                             <span>
@@ -1642,6 +1642,7 @@ export function TaskDetailModal({
                             />
                           </div>
                         </div>
+                        <div className="h-8 w-px shrink-0 bg-border/60" aria-hidden />
                         <ChecklistFontSettingsButton
                           open={isChecklistFontSheetOpen}
                           onOpenChange={setIsChecklistFontSheetOpen}

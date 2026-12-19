@@ -8,5 +8,5 @@ export class UserResponseDto {
   isActive!: boolean;
   isPlatformAdmin!: boolean;
   checklistFontFamily?: string;
-  checklistFontSize?: string;
+  checklistFontSize?: number;
 }

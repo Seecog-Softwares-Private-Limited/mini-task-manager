@@ -24,7 +24,7 @@ export async function fetchCurrentUserProfile(): Promise<CurrentUserProfile | nu
 export interface UpdateCurrentUserProfilePayload {
   fullName?: string;
   checklistFontFamily?: string;
-  checklistFontSize?: string;
+  checklistFontSize?: number;
 }
 
 export async function updateCurrentUserProfile(

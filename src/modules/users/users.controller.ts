@@ -31,7 +31,7 @@ function toUserDto(user: {
   isActive: boolean;
   isPlatformAdmin: boolean;
   checklistFontFamily: string;
-  checklistFontSize: string;
+  checklistFontSize: number;
 }): UserResponseDto {
   return {
     id: user.id,

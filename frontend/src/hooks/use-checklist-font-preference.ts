@@ -1,12 +1,14 @@
 "use client";
 
+import { useEffect } from "react";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import { fetchCurrentUserProfile, updateCurrentUserProfile } from "@/services/api/users.api";
 import {
+  CHECKLIST_FONT_FAMILY_DEFAULT,
+  CHECKLIST_FONT_SIZE_DEFAULT,
+  ensureChecklistFontLoaded,
   isChecklistFontFamily,
   isChecklistFontSize,
-  type ChecklistFontFamily,
-  type ChecklistFontSize,
 } from "@/lib/checklist-fonts";
 
 const QUERY_KEY = ["users", "me", "checklist-font"];
@@ -21,12 +23,16 @@ export function useChecklistFontPreference() {
     staleTime: 60_000,
   });
 
-  const fontFamily: ChecklistFontFamily = isChecklistFontFamily(data?.checklistFontFamily)
+  const fontFamily: string = isChecklistFontFamily(data?.checklistFontFamily)
     ? data.checklistFontFamily
-    : "default";
-  const fontSize: ChecklistFontSize = isChecklistFontSize(data?.checklistFontSize)
+    : CHECKLIST_FONT_FAMILY_DEFAULT;
+  const fontSize: number = isChecklistFontSize(data?.checklistFontSize)
     ? data.checklistFontSize
-    : "md";
+    : CHECKLIST_FONT_SIZE_DEFAULT;
+
+  useEffect(() => {
+    ensureChecklistFontLoaded(fontFamily);
+  }, [fontFamily]);
 
   const mutation = useMutation({
     mutationFn: updateCurrentUserProfile,
@@ -38,8 +44,8 @@ export function useChecklistFontPreference() {
   return {
     fontFamily,
     fontSize,
-    setFontFamily: (value: ChecklistFontFamily) => mutation.mutate({ checklistFontFamily: value }),
-    setFontSize: (value: ChecklistFontSize) => mutation.mutate({ checklistFontSize: value }),
+    setFontFamily: (value: string) => mutation.mutate({ checklistFontFamily: value }),
+    setFontSize: (value: number) => mutation.mutate({ checklistFontSize: value }),
     isSaving: mutation.isPending,
   };
 }

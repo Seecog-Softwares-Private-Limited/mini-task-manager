@@ -66,11 +66,11 @@ export class UserEntity extends BaseEntity {
   @Column({ name: 'storage_used', type: 'bigint', default: 0 })
   storageUsed!: string;
 
-  /** 'default' | 'serif' | 'mono' | 'rounded'. */
-  @Column({ name: 'checklist_font_family', type: 'varchar', length: 20, default: 'default' })
+  /** Google Fonts family name, or '' for the app's default font. */
+  @Column({ name: 'checklist_font_family', type: 'varchar', length: 40, default: '' })
   checklistFontFamily!: string;
 
-  /** 'sm' | 'md' | 'lg' | 'xl'. */
-  @Column({ name: 'checklist_font_size', type: 'varchar', length: 10, default: 'md' })
-  checklistFontSize!: string;
+  /** Font size in pixels. */
+  @Column({ name: 'checklist_font_size', type: 'int', default: 14 })
+  checklistFontSize!: number;
 }

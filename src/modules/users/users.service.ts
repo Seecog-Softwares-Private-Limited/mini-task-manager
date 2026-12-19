@@ -155,7 +155,7 @@ export class UsersService {
   /** Update editable profile fields for the current user and return the fresh entity. */
   async updateProfile(
     userId: string,
-    data: { fullName?: string; checklistFontFamily?: string; checklistFontSize?: string },
+    data: { fullName?: string; checklistFontFamily?: string; checklistFontSize?: number },
   ): Promise<UserEntity> {
     const patch: Partial<UserEntity> = {};
     if (data.fullName !== undefined) {

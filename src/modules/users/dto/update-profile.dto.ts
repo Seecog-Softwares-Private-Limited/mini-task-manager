@@ -1,7 +1,7 @@
-import { IsIn, IsOptional, IsString, MaxLength, MinLength } from 'class-validator';
+import { IsInt, IsOptional, IsString, Matches, Max, MaxLength, Min, MinLength } from 'class-validator';
 
-const CHECKLIST_FONT_FAMILIES = ['default', 'serif', 'mono', 'rounded'] as const;
-const CHECKLIST_FONT_SIZES = ['sm', 'md', 'lg', 'xl'] as const;
+const CHECKLIST_FONT_SIZE_MIN = 10;
+const CHECKLIST_FONT_SIZE_MAX = 28;
 
 export class UpdateProfileDto {
   @IsOptional()
@@ -10,11 +10,17 @@ export class UpdateProfileDto {
   @MaxLength(120, { message: 'Name must be at most 120 characters' })
   fullName?: string;
 
+  /** Google Fonts family name (letters/digits/spaces only), or '' for the app default. */
   @IsOptional()
-  @IsIn(CHECKLIST_FONT_FAMILIES)
+  @IsString()
+  @MaxLength(40)
+  @Matches(/^[A-Za-z0-9 ]*$/, { message: 'checklistFontFamily has an invalid format' })
   checklistFontFamily?: string;
 
+  /** Font size in pixels. */
   @IsOptional()
-  @IsIn(CHECKLIST_FONT_SIZES)
-  checklistFontSize?: string;
+  @IsInt()
+  @Min(CHECKLIST_FONT_SIZE_MIN)
+  @Max(CHECKLIST_FONT_SIZE_MAX)
+  checklistFontSize?: number;
 }

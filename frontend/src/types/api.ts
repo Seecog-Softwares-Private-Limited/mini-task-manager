@@ -45,10 +45,10 @@ export interface User {
   isPlatformAdmin?: boolean;
   /** ISO date string; used for presence (online if within last few minutes). */
   lastSeenAt?: string;
-  /** Per-user checklist text preference: 'default' | 'serif' | 'mono' | 'rounded'. */
+  /** Per-user checklist text font: Google Fonts family name, or "" for the app default. */
   checklistFontFamily?: string;
-  /** Per-user checklist text size preference: 'sm' | 'md' | 'lg' | 'xl'. */
-  checklistFontSize?: string;
+  /** Per-user checklist text size in pixels. */
+  checklistFontSize?: number;
 }
 
 /** Tenant / workspace (API: organization). */
