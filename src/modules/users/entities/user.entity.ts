@@ -65,4 +65,12 @@ export class UserEntity extends BaseEntity {
 
   @Column({ name: 'storage_used', type: 'bigint', default: 0 })
   storageUsed!: string;
+
+  /** 'default' | 'serif' | 'mono' | 'rounded'. */
+  @Column({ name: 'checklist_font_family', type: 'varchar', length: 20, default: 'default' })
+  checklistFontFamily!: string;
+
+  /** 'sm' | 'md' | 'lg' | 'xl'. */
+  @Column({ name: 'checklist_font_size', type: 'varchar', length: 10, default: 'md' })
+  checklistFontSize!: string;
 }

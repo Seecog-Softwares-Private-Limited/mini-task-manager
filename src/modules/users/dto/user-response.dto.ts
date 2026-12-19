@@ -7,4 +7,6 @@ export class UserResponseDto {
   isEmailVerified!: boolean;
   isActive!: boolean;
   isPlatformAdmin!: boolean;
+  checklistFontFamily?: string;
+  checklistFontSize?: string;
 }

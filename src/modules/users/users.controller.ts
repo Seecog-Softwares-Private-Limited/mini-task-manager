@@ -30,6 +30,8 @@ function toUserDto(user: {
   isEmailVerified: boolean;
   isActive: boolean;
   isPlatformAdmin: boolean;
+  checklistFontFamily: string;
+  checklistFontSize: string;
 }): UserResponseDto {
   return {
     id: user.id,
@@ -40,6 +42,8 @@ function toUserDto(user: {
     isEmailVerified: user.isEmailVerified,
     isActive: user.isActive,
     isPlatformAdmin: user.isPlatformAdmin,
+    checklistFontFamily: user.checklistFontFamily,
+    checklistFontSize: user.checklistFontSize,
   };
 }
 
@@ -77,6 +81,8 @@ export class UsersController {
   ): Promise<UserResponseDto> {
     const user = await this.usersService.updateProfile(userId, {
       fullName: dto.fullName,
+      checklistFontFamily: dto.checklistFontFamily,
+      checklistFontSize: dto.checklistFontSize,
     });
     return toUserDto(user);
   }

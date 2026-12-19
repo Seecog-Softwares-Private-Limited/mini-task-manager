@@ -76,6 +76,9 @@ import {
 } from "@/lib/subtask-status";
 import { sortSubtasksByDisplayOrder } from "@/lib/subtask-sort";
 import { SubtaskCompactRow } from "@/components/tasks/subtasks/subtask-compact-row";
+import { ChecklistFontSettingsButton } from "@/components/tasks/checklist-font-settings-sheet";
+import { useChecklistFontPreference } from "@/hooks/use-checklist-font-preference";
+import { getChecklistFontStyle } from "@/lib/checklist-fonts";
 import { SubtaskSuggestionsPanel } from "@/components/tasks/subtasks/subtask-suggestions-panel";
 import { TaskTimeTracking } from "@/components/tasks/task-time-tracking";
 import { AssigneeBulkActions } from "@/components/tasks/assignee-bulk-actions";
@@ -391,6 +394,12 @@ export function TaskDetailModal({
   const [newCheckItem, setNewCheckItem] = React.useState("");
   const [expandedSubtaskId, setExpandedSubtaskId] = React.useState<string | null>(null);
   const [isRefreshingChecklist, setIsRefreshingChecklist] = React.useState(false);
+  const [isChecklistFontSheetOpen, setIsChecklistFontSheetOpen] = React.useState(false);
+  const { fontFamily: checklistFontFamily, fontSize: checklistFontSize } = useChecklistFontPreference();
+  const checklistTitleStyle = React.useMemo(
+    () => getChecklistFontStyle(checklistFontFamily, checklistFontSize),
+    [checklistFontFamily, checklistFontSize]
+  );
 
   const handleRefreshChecklist = React.useCallback(async () => {
     if (!taskId || isRefreshingChecklist) return;
@@ -1618,19 +1627,25 @@ export function TaskDetailModal({
                           </p>
                         </div>
                       </div>
-                      <div className="flex w-full flex-col gap-2 sm:max-w-[220px] sm:flex-none">
-                        <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
-                          <span>
-                            {checklistStats.completed}/{checklistStats.total} done
-                          </span>
-                          <span className="tabular-nums text-foreground/85">{checklistStats.percent}%</span>
+                      <div className="flex items-end gap-2.5">
+                        <div className="flex w-full flex-col gap-2 sm:max-w-[220px] sm:flex-none">
+                          <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
+                            <span>
+                              {checklistStats.completed}/{checklistStats.total} done
+                            </span>
+                            <span className="tabular-nums text-foreground/85">{checklistStats.percent}%</span>
+                          </div>
+                          <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted/60 shadow-inner dark:bg-muted/30">
+                            <div
+                              className="h-full rounded-full bg-gradient-to-r from-primary via-primary to-primary/80 transition-[width] duration-500 ease-out"
+                              style={{ width: `${checklistStats.percent}%` }}
+                            />
+                          </div>
                         </div>
-                        <div className="h-2.5 w-full overflow-hidden rounded-full bg-muted/60 shadow-inner dark:bg-muted/30">
-                          <div
-                            className="h-full rounded-full bg-gradient-to-r from-primary via-primary to-primary/80 transition-[width] duration-500 ease-out"
-                            style={{ width: `${checklistStats.percent}%` }}
-                          />
-                        </div>
+                        <ChecklistFontSettingsButton
+                          open={isChecklistFontSheetOpen}
+                          onOpenChange={setIsChecklistFontSheetOpen}
+                        />
                       </div>
                     </div>
                     <div className="space-y-2">
@@ -1688,6 +1703,7 @@ export function TaskDetailModal({
                           <div key={item.id} className="space-y-0">
                             <SubtaskCompactRow
                               title={item.title}
+                              titleStyle={checklistTitleStyle}
                               completed={resolveSubtaskStatus(item) === "DONE"}
                               status={resolveSubtaskStatus(item)}
                               dueDate={item.dueDate}

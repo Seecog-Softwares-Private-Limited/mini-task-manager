@@ -4,7 +4,16 @@ import type { User } from "@/types/api";
 /** Current user profile (includes avatarUrl when set). */
 export type CurrentUserProfile = Pick<
   User,
-  "id" | "fullName" | "email" | "phone" | "avatarUrl" | "isEmailVerified" | "isActive" | "isPlatformAdmin"
+  | "id"
+  | "fullName"
+  | "email"
+  | "phone"
+  | "avatarUrl"
+  | "isEmailVerified"
+  | "isActive"
+  | "isPlatformAdmin"
+  | "checklistFontFamily"
+  | "checklistFontSize"
 >;
 
 export async function fetchCurrentUserProfile(): Promise<CurrentUserProfile | null> {
@@ -14,6 +23,8 @@ export async function fetchCurrentUserProfile(): Promise<CurrentUserProfile | nu
 
 export interface UpdateCurrentUserProfilePayload {
   fullName?: string;
+  checklistFontFamily?: string;
+  checklistFontSize?: string;
 }
 
 export async function updateCurrentUserProfile(

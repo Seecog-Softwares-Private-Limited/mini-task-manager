@@ -1,5 +1,5 @@
 import type { Metadata } from "next";
-import { Inter } from "next/font/google";
+import { Inter, Lora, JetBrains_Mono, Poppins } from "next/font/google";
 import { GeistSans } from "geist/font/sans";
 import "./globals.css";
 import { Providers } from "./providers";
@@ -7,6 +7,27 @@ import { Providers } from "./providers";
 const inter = Inter({
   subsets: ["latin"],
   variable: "--font-inter",
+  display: "swap",
+});
+
+// Opt-in, per-user checklist font choices (see lib/checklist-fonts.ts) — not part
+// of the app's own default type stack above.
+const checklistSerif = Lora({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  variable: "--font-checklist-serif",
+  display: "swap",
+});
+const checklistMono = JetBrains_Mono({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  variable: "--font-checklist-mono",
+  display: "swap",
+});
+const checklistRounded = Poppins({
+  subsets: ["latin"],
+  weight: ["500", "600"],
+  variable: "--font-checklist-rounded",
   display: "swap",
 });
 
@@ -50,7 +71,11 @@ export const metadata: Metadata = {
 
 export default function RootLayout({ children }: { children: React.ReactNode }) {
   return (
-    <html lang="en" suppressHydrationWarning className={`${GeistSans.variable} ${inter.variable}`}>
+    <html
+      lang="en"
+      suppressHydrationWarning
+      className={`${GeistSans.variable} ${inter.variable} ${checklistSerif.variable} ${checklistMono.variable} ${checklistRounded.variable}`}
+    >
       <body className="font-sans antialiased">
         <Providers>{children}</Providers>
       </body>

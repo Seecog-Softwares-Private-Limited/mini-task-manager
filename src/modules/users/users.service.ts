@@ -155,7 +155,7 @@ export class UsersService {
   /** Update editable profile fields for the current user and return the fresh entity. */
   async updateProfile(
     userId: string,
-    data: { fullName?: string },
+    data: { fullName?: string; checklistFontFamily?: string; checklistFontSize?: string },
   ): Promise<UserEntity> {
     const patch: Partial<UserEntity> = {};
     if (data.fullName !== undefined) {
@@ -164,6 +164,12 @@ export class UsersService {
         throw new BadRequestException('Name cannot be empty');
       }
       patch.fullName = trimmed;
+    }
+    if (data.checklistFontFamily !== undefined) {
+      patch.checklistFontFamily = data.checklistFontFamily;
+    }
+    if (data.checklistFontSize !== undefined) {
+      patch.checklistFontSize = data.checklistFontSize;
     }
     if (Object.keys(patch).length > 0) {
       await this.usersRepository.update(userId, patch);

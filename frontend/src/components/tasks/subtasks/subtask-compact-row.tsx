@@ -1,5 +1,6 @@
 "use client";
 
+import type { CSSProperties } from "react";
 import { CalendarDays, Check, MessageSquare, MoreHorizontal, Trash2, UserRound } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
@@ -41,6 +42,8 @@ interface SubtaskCompactRowProps {
   assigneeIds?: string[];
   /** Denormalized notes preview from threaded checklist comments. */
   note?: string | null;
+  /** Per-user font family/size override for the title text (see use-checklist-font-preference). */
+  titleStyle?: CSSProperties;
   projectId: string;
   organizationId?: string;
   prefetchedOrgMembers?: OrgMember[];
@@ -103,6 +106,7 @@ export function SubtaskCompactRow({
   assigneeId,
   assigneeIds,
   note,
+  titleStyle,
   knownMembers,
   expanded,
   editDisabled,
@@ -180,8 +184,10 @@ export function SubtaskCompactRow({
         )}
       >
         <span
+          style={titleStyle}
           className={cn(
-            "min-w-0 w-full break-words text-[13px] font-medium leading-snug tracking-tight text-foreground/90",
+            "min-w-0 w-full break-words font-medium leading-snug tracking-tight text-foreground/90",
+            !titleStyle && "text-[13px]",
             completed && "text-muted-foreground/80 line-through decoration-muted-foreground/40"
           )}
         >
