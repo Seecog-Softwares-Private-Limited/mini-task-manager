@@ -89,6 +89,9 @@ export interface TaskCardQuickActions {
   onSkipNextOccurrence?: (task: Task) => void;
   onSnoozeOccurrence?: (task: Task) => void;
   onPauseSeries?: (task: Task) => void;
+  /** Pin/unpin on the current user's own board. */
+  onTogglePin?: (task: Task) => void;
+  pinnedTaskIds?: ReadonlySet<string>;
 }
 
 /** Subtask info computed from all tasks on the board */

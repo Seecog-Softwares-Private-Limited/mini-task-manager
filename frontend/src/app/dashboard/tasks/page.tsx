@@ -32,6 +32,7 @@ import { Button } from "@/components/ui/button";
 import { Card, CardContent } from "@/components/ui/card";
 import { Skeleton } from "@/components/ui/skeleton";
 import { useToast } from "@/components/ui/use-toast";
+import { ToastAction } from "@/components/ui/toast";
 import {
   Tooltip,
   TooltipContent,
@@ -68,6 +69,8 @@ import {
   BoardSettingsModal,
   type BoardSettings,
 } from "@/components/kanban/board-settings-modal";
+import { PinnedNotes, type PinnedNote } from "@/components/kanban/pinned-notes";
+import { getWorkflowStatusCategory } from "@/components/kanban/task-card";
 import { BulkActionBar } from "@/components/kanban/bulk-action-bar";
 import {
   CreateTaskModal,
@@ -81,6 +84,8 @@ import { useTaskCreatedCelebration } from "@/components/tasks/task-create-celebr
 import { ProjectSwitcher } from "@/components/tasks/project-switcher";
 import { OrgSwitcher } from "@/components/dashboard/org-switcher";
 import { useKeyboardShortcuts } from "@/hooks/use-keyboard-shortcuts";
+import { usePinnedTasks } from "@/hooks/use-pinned-tasks";
+import { canUserMoveTask } from "@/lib/task-assignees";
 import { useSavedViews } from "@/hooks/use-saved-views";
 import { useBulkSelection } from "@/hooks/use-bulk-selection";
 import { useBoardPermissions } from "@/hooks/use-board-permissions";
@@ -128,6 +133,7 @@ export default function TasksPage() {
   const [deleteTarget, setDeleteTarget] = useState<Task | null>(null);
   const [viewMode, setViewMode] = useState<ViewMode>("kanban");
   const [filters, setFilters] = useState<BoardFilters>(DEFAULT_FILTERS);
+  const [pinnedFilterOn, setPinnedFilterOn] = useState(false);
   const [settingsOpen, setSettingsOpen] = useState(false);
   const [boardSettings, setBoardSettings] = useState<BoardSettings>({ wipLimits: {} });
   const [collapsedColumns, setCollapsedColumns] = useState<Record<string, boolean>>({});
@@ -163,6 +169,14 @@ export default function TasksPage() {
   );
 
   const { savedViews, saveView, deleteView } = useSavedViews(selectedProjectId ?? "__none__");
+  const {
+    pins,
+    pin: pinTask,
+    unpin: unpinTask,
+    restore: restorePin,
+    update: updatePin,
+    reorder: reorderPins,
+  } = usePinnedTasks(orgId ? selectedProjectId : null);
   const bulk = useBulkSelection();
 
   const setProjectInUrl = useCallback(
@@ -219,6 +233,7 @@ export default function TasksPage() {
   // Reset board-local UI state when project changes.
   useEffect(() => {
     setFilters(DEFAULT_FILTERS);
+    setPinnedFilterOn(false);
     setCollapsedColumns({});
     setCollapsedSwimlanes({});
     setSelectedTaskId(null);
@@ -313,18 +328,38 @@ export default function TasksPage() {
   );
   const subtaskMap = useMemo(() => computeSubtaskMap(projectTasks, doneStatusId), [projectTasks, doneStatusId]);
 
+  // Finished tasks drop off the pinned row; their note returns if they're reopened.
+  const pinnedNotes: PinnedNote[] = useMemo(() => {
+    const taskById = new Map(projectTasks.map((t) => [t.id, t]));
+    return pins.flatMap((pin) => {
+      const task = taskById.get(pin.taskId);
+      if (!task) return [];
+      const status = statuses.find((s) => s.id === task.statusId);
+      return getWorkflowStatusCategory(status) === "done" ? [] : [{ pin, task }];
+    });
+  }, [pins, projectTasks, statuses]);
+  const pinnedTaskIds = useMemo(
+    () => new Set(pinnedNotes.map((n) => n.task.id)),
+    [pinnedNotes]
+  );
+  const pinnedOnly = pinnedFilterOn && pinnedNotes.length > 0;
+  const boardTasks = useMemo(
+    () => (pinnedOnly ? projectTasks.filter((t) => pinnedTaskIds.has(t.id)) : projectTasks),
+    [pinnedOnly, projectTasks, pinnedTaskIds]
+  );
+
   // Project-specific board columns: projectId + status.
   const tasksByStatus = useMemo(() => {
     const map: Record<string, Task[]> = {};
     for (const s of statuses) map[s.id] = [];
-    for (const t of projectTasks) {
+    for (const t of boardTasks) {
       const key = t.statusId ?? statuses[0]?.id ?? "none";
       if (!map[key]) map[key] = [];
       map[key].push(t);
     }
     if (statuses.length && !map[statuses[0].id]) map[statuses[0].id] = [];
     return map;
-  }, [projectTasks, statuses]);
+  }, [boardTasks, statuses]);
 
   const allTasksFlat = useMemo(() => {
     const all: Task[] = [];
@@ -362,7 +397,7 @@ export default function TasksPage() {
     for (const lane of swimlanes) {
       for (const s of statuses) {
         const key = `${lane.id}::${s.id}`;
-        map[key] = projectTasks.filter((t) => {
+        map[key] = boardTasks.filter((t) => {
           const matchSprint =
             lane.isBacklog ? !t.sprintId : t.sprintId === lane.id;
           const matchStatus = (t.statusId ?? statuses[0]?.id) === s.id;
@@ -371,10 +406,11 @@ export default function TasksPage() {
       }
     }
     return map;
-  }, [swimlanes, statuses, projectTasks]);
+  }, [swimlanes, statuses, boardTasks]);
 
   const filteredTaskCount = useMemo(() => {
     const hasFilter =
+      pinnedOnly ||
       filters.search ||
       filters.priority.length > 0 ||
       filters.assignee.length > 0 ||
@@ -398,7 +434,7 @@ export default function TasksPage() {
       }).length;
     }
     return count;
-  }, [tasksByStatus, filters]);
+  }, [tasksByStatus, filters, pinnedOnly]);
 
   const updateMutation = useMutation({
     mutationFn: ({ taskId, statusId }: { taskId: string; statusId: string | null }) =>
@@ -764,6 +800,55 @@ export default function TasksPage() {
     });
   }, [orgId, selectedProjectId, createMutation, statuses]);
 
+  const handleUnpin = useCallback(
+    ({ pin, task }: PinnedNote) => {
+      const order = pins.map((p) => p.taskId);
+      void unpinTask(task.id);
+      toast({
+        title: "Task unpinned",
+        action: (
+          <ToastAction altText="Undo unpin" onClick={() => void restorePin(pin, order)}>
+            Undo
+          </ToastAction>
+        ),
+      });
+    },
+    [pins, unpinTask, restorePin, toast]
+  );
+
+  const handleTogglePin = useCallback(
+    (task: Task) => {
+      const note = pinnedNotes.find((n) => n.task.id === task.id);
+      if (note) handleUnpin(note);
+      else void pinTask(task.id);
+    },
+    [pinnedNotes, handleUnpin, pinTask]
+  );
+
+  const handlePinnedDone = useCallback(
+    async ({ task }: PinnedNote) => {
+      if (!doneStatusId) return;
+      const previousStatusId = task.statusId ?? statuses[0]?.id ?? null;
+      try {
+        await updateMutation.mutateAsync({ taskId: task.id, statusId: doneStatusId });
+      } catch {
+        return; // e.g. open subtasks — the mutation already explains why and puts the task back.
+      }
+      toast({
+        title: "Moved to Done and unpinned",
+        action: (
+          <ToastAction
+            altText="Undo mark done"
+            onClick={() => updateMutation.mutate({ taskId: task.id, statusId: previousStatusId })}
+          >
+            Undo
+          </ToastAction>
+        ),
+      });
+    },
+    [doneStatusId, statuses, updateMutation, toast]
+  );
+
   const quickActions = useMemo(() => ({
     onEdit: (task: Task) => setSelectedTaskId(task.id),
     onChangeStatus: (task: Task, statusId: string) => updateMutation.mutate({ taskId: task.id, statusId }),
@@ -772,7 +857,9 @@ export default function TasksPage() {
     onSkipNextOccurrence: (task: Task) =>
       recurringActionMutation.mutate({ type: "skip", task }),
     onDelete: (task: Task) => setDeleteTarget(task),
-  }), [updateMutation, recurringActionMutation]);
+    onTogglePin: handleTogglePin,
+    pinnedTaskIds,
+  }), [updateMutation, recurringActionMutation, handleTogglePin, pinnedTaskIds]);
 
   const handleToggleSelectionMode = useCallback(() => {
     if (bulk.state.isSelectionMode) bulk.exitSelectionMode();
@@ -915,7 +1002,15 @@ export default function TasksPage() {
             )}
           </>
         }
-        stats={projectTasks.length > 0 ? <BoardStatsBar stats={boardStats} hideRecurringStat /> : undefined}
+        stats={projectTasks.length > 0 ? (
+          <BoardStatsBar
+            stats={boardStats}
+            hideRecurringStat
+            pinnedCount={pinnedNotes.length}
+            pinnedOnly={pinnedOnly}
+            onPinnedFilterClick={() => setPinnedFilterOn(!pinnedOnly)}
+          />
+        ) : undefined}
         toolbar={
           !isBoardLoading && statuses.length > 0 ? (
             <BoardToolbar
@@ -944,6 +1039,20 @@ export default function TasksPage() {
         <BoardSkeleton />
       ) : statuses.length > 0 ? (
         <>
+          {projectTasks.length > 0 && (
+            <PinnedNotes
+              notes={pinnedNotes}
+              subtaskMap={subtaskMap}
+              canMarkDone={(task) =>
+                !!doneStatusId && canUserMoveTask(task, currentUserId, permissions.canMoveTask)
+              }
+              onOpen={(task) => setSelectedTaskId(task.id)}
+              onUnpin={handleUnpin}
+              onMarkDone={handlePinnedDone}
+              onUpdate={updatePin}
+              onReorder={reorderPins}
+            />
+          )}
           <div className="flex h-0 min-h-0 flex-1 flex-col overflow-hidden">
             {viewMode === "kanban" ? (
               <KanbanBoard

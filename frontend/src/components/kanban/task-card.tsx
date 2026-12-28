@@ -47,6 +47,7 @@ import {
   Monitor,
   MoreHorizontal,
   Paperclip,
+  Pin,
   Repeat,
   Rocket,
   SkipForward,
@@ -675,6 +676,7 @@ export function TaskCard({
   const canWorkflowEdit =
     !permissions?.isViewer || isUserAssignedToTask(task, currentUserId);
   const showQuickActions = canWorkflowEdit && !isSelectionMode;
+  const isPinned = !!quickActions?.pinnedTaskIds?.has(task.id);
   const otherStatuses = useMemo(
     () => (statuses ?? []).filter((s) => s.id !== task.statusId),
     [statuses, task.statusId]
@@ -859,6 +861,7 @@ export function TaskCard({
             ),
         "focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-violet-500/25 focus-visible:ring-offset-2",
         isOverlay && "animate-card-grab shadow-lg ring-2 ring-violet-400/30",
+        isPinned && !isCompleted && "border-amber-500/60 dark:border-amber-400/50",
         isSelected && "border-violet-400/40 bg-violet-50/30 ring-2 ring-violet-400/20 dark:bg-violet-500/5",
         isMoving && "opacity-65",
         task.id.startsWith("temp-") && "border-dashed",
@@ -967,6 +970,29 @@ export function TaskCard({
 
       {showQuickActions && !(recurringBoardMode && isRecurring) ? (
         <div className={QUICK_ACTIONS_BAR}>
+          {quickActions?.onTogglePin && !isCompleted && !task.id.startsWith("temp-") ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="icon"
+              className={cn(
+                QUICK_ACTION_BTN,
+                isPinned &&
+                  "border-amber-500/60 bg-amber-100 text-amber-700 hover:bg-amber-200 dark:bg-amber-500/20 dark:text-amber-300 dark:hover:bg-amber-500/30"
+              )}
+              data-quick-action
+              aria-label={isPinned ? "Unpin task" : "Pin task"}
+              aria-pressed={isPinned}
+              title={isPinned ? "Unpin" : "Pin to top (only you see it)"}
+              data-cy={`pin-task-${task.id}`}
+              onClick={(e) => {
+                e.stopPropagation();
+                quickActions.onTogglePin?.(task);
+              }}
+            >
+              <Pin className={cn("h-3.5 w-3.5", isPinned && "fill-current")} />
+            </Button>
+          ) : null}
           <Button
             type="button"
             variant="outline"

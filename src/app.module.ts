@@ -28,6 +28,7 @@ import { WebhooksModule } from './modules/webhooks/webhooks.module';
 import { AutomationsModule } from './modules/automations/automations.module';
 import { IntegrationsModule } from './modules/integrations/integrations.module';
 import { SavedViewsModule } from './modules/saved-views/saved-views.module';
+import { PinnedTasksModule } from './modules/pinned-tasks/pinned-tasks.module';
 import { ExportModule } from './modules/export/export.module';
 import { OrgEventsModule } from './modules/org-events/org-events.module';
 import { FeedbacksModule } from './modules/feedbacks/feedbacks.module';
@@ -72,6 +73,7 @@ import { RootController } from './root.controller';
     AutomationsModule,
     IntegrationsModule,
     SavedViewsModule,
+    PinnedTasksModule,
     ExportModule,
     OrgEventsModule,
     FeedbacksModule,

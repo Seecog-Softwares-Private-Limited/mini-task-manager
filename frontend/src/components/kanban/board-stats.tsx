@@ -4,7 +4,7 @@ import { cn } from "@/lib/utils";
 import { APP_CHIP_BASE, APP_CHIP_ICON } from "@/lib/ui/design-tokens";
 import { useCountUp } from "@/hooks/use-count-up";
 import type { BoardStats } from "./kanban-board";
-import { AlertCircle, CheckCircle2, Clock, ListTodo, Repeat } from "lucide-react";
+import { AlertCircle, CheckCircle2, Clock, ListTodo, Pin, Repeat } from "lucide-react";
 import {
   Tooltip,
   TooltipContent,
@@ -17,6 +17,9 @@ interface BoardStatsBarProps {
   className?: string;
   onRecurringFilterClick?: () => void;
   hideRecurringStat?: boolean;
+  pinnedCount?: number;
+  pinnedOnly?: boolean;
+  onPinnedFilterClick?: () => void;
 }
 
 type StatItem = {
@@ -27,6 +30,8 @@ type StatItem = {
   tone: "neutral" | "amber" | "warning" | "success" | "indigo";
   tooltip: string;
   onClick?: () => void;
+  /** Set for chips that toggle a filter. */
+  active?: boolean;
 };
 
 const STAT_CHIP = cn(
@@ -84,7 +89,13 @@ function StatChip({ item }: { item: StatItem }) {
       <button
         type="button"
         onClick={item.onClick}
-        className={cn(STAT_CHIP, tone.chip, "cursor-pointer hover:brightness-[0.98]")}
+        aria-pressed={item.active}
+        className={cn(
+          STAT_CHIP,
+          tone.chip,
+          "cursor-pointer hover:brightness-[0.98]",
+          item.active && "border-amber-500/70 ring-1 ring-amber-500/50 dark:border-amber-400/70"
+        )}
       >
         {content}
       </button>
@@ -101,6 +112,9 @@ export function BoardStatsBar({
   className,
   onRecurringFilterClick,
   hideRecurringStat = false,
+  pinnedCount = 0,
+  pinnedOnly = false,
+  onPinnedFilterClick,
 }: BoardStatsBarProps) {
   const total = useCountUp(stats.total);
   const inProgress = useCountUp(stats.inProgress);
@@ -155,6 +169,20 @@ export function BoardStatsBar({
       tone: doneTone,
       tooltip: `${stats.completed} of ${stats.total} tasks completed (${stats.completedPercent}%)`,
     },
+    ...(pinnedCount > 0
+      ? [
+          {
+            key: "pinned",
+            label: pinnedOnly ? "Pinned only" : "Pinned",
+            value: pinnedCount,
+            icon: Pin,
+            tone: "amber" as const,
+            tooltip: pinnedOnly ? "Show all tasks" : "Show only your pinned tasks",
+            onClick: onPinnedFilterClick,
+            active: pinnedOnly,
+          } satisfies StatItem,
+        ]
+      : []),
     ...(stats.recurring > 0 && !hideRecurringStat
       ? [
           {
