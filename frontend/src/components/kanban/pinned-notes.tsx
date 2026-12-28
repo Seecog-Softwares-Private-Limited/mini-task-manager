@@ -18,7 +18,7 @@ import {
   useSortable,
 } from "@dnd-kit/sortable";
 import { CSS } from "@dnd-kit/utilities";
-import { ChevronDown, GripVertical, Pin } from "lucide-react";
+import { ChevronDown, GripVertical, ListChecks, Pin } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { stripHtmlToPlainText } from "@/lib/project-description-plain";
 import type { Task } from "@/types/api";
@@ -80,7 +80,7 @@ function dueLabel(dueDate?: string): { text: string; overdue: boolean } | null {
   today.setHours(0, 0, 0, 0);
   const overdue = due < today;
   const date = due.toLocaleDateString(undefined, { month: "short", day: "numeric" });
-  return { text: `${overdue ? "Overdue" : "Due"} · ${date}`, overdue };
+  return { text: `${overdue ? "Overdue" : "Due"} ${date}`, overdue };
 }
 
 export function PinnedNotes({ notes, onReorder, ...noteProps }: PinnedNotesProps) {
@@ -162,7 +162,7 @@ export function PinnedNotes({ notes, onReorder, ...noteProps }: PinnedNotesProps
       {notes.length > 0 && !collapsed ? (
         <DndContext sensors={sensors} collisionDetection={closestCenter} onDragEnd={handleDragEnd}>
           <SortableContext items={ids} strategy={horizontalListSortingStrategy}>
-            <div className="flex gap-4 overflow-x-auto px-1.5 pb-3 pt-3">
+            <div className="flex gap-3.5 overflow-x-auto px-1.5 pb-3 pt-3">
               {notes.map((note, index) => (
                 <StickyNote key={note.pin.taskId} note={note} tilt={TILT[index % TILT.length]} {...noteProps} />
               ))}
@@ -203,14 +203,14 @@ function StickyNote({
     <div
       ref={setNodeRef}
       style={{ transform: CSS.Translate.toString(transform), transition }}
-      className={cn("w-[236px] shrink-0", isDragging && "z-10")}
+      className={cn("w-[204px] shrink-0", isDragging && "z-10")}
       data-cy={`pinned-note-${pin.taskId}`}
     >
       <article
         aria-label={`Pinned: ${title}`}
         onPointerDown={listeners?.onPointerDown as React.PointerEventHandler | undefined}
         className={cn(
-          "relative flex h-[156px] cursor-grab flex-col gap-1 rounded-[3px] rounded-br-[14px] px-3 pb-2 pt-3.5",
+          "relative flex h-[132px] cursor-grab flex-col gap-1 rounded-[3px] rounded-br-[12px] px-3 pb-1.5 pt-3",
           "shadow-[0_6px_12px_-5px_rgba(60,45,10,0.22)] transition-transform duration-200 motion-reduce:transition-none dark:shadow-[0_6px_12px_-5px_rgba(0,0,0,0.6)]",
           "hover:rotate-0",
           isDragging ? "rotate-0 cursor-grabbing opacity-90" : tilt,
@@ -242,7 +242,7 @@ function StickyNote({
             onClick={() => onOpen(task)}
             title={title}
             className={cn(
-              "min-w-0 flex-1 truncate rounded text-left text-[15px] font-semibold leading-tight hover:underline",
+              "min-w-0 flex-1 truncate rounded text-left text-sm font-semibold leading-tight hover:underline",
               NOTE_FOCUS
             )}
           >
@@ -268,18 +268,20 @@ function StickyNote({
           aria-label={`Note for ${title}`}
           placeholder="Write a reminder…"
           className={cn(
-            "min-h-0 w-full flex-1 cursor-text resize-none rounded bg-transparent text-[13px] leading-snug",
+            "min-h-0 w-full flex-1 cursor-text resize-none rounded bg-transparent text-xs leading-snug",
             "placeholder:text-[#574d36] dark:placeholder:text-[#ddd5bd]",
             NOTE_FOCUS
           )}
         />
 
-        <p className={cn("flex gap-2 truncate text-[11px] font-medium", NOTE_INK_SOFT)}>
+        <p className={cn("flex gap-1.5 truncate text-[11px] font-medium", NOTE_INK_SOFT)}>
           {due ? <span className={cn(due.overdue && cn("font-semibold", NOTE_INK))}>{due.text}</span> : null}
           {priority ? <span>{priority}</span> : null}
           {subtaskTotal > 0 ? (
-            <span>
-              {subtaskDone}/{subtaskTotal} subtasks
+            <span className="inline-flex items-center gap-1" title={`${subtaskDone} of ${subtaskTotal} subtasks done`}>
+              <ListChecks className="h-3 w-3" aria-hidden />
+              {subtaskDone}/{subtaskTotal}
+              <span className="sr-only"> subtasks</span>
             </span>
           ) : null}
         </p>
