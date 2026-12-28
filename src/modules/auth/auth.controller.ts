@@ -15,6 +15,7 @@ import { RequestEmailChangeDto } from './dto/request-email-change.dto';
 import { VerifyEmailChangeDto } from './dto/verify-email-change.dto';
 import { SendOtpDto } from './dto/send-otp.dto';
 import { VerifyOtpDto } from './dto/verify-otp.dto';
+import { GoogleTokenDto } from './dto/google-token.dto';
 import { JwtAuthGuard } from './guards/jwt-auth.guard';
 import { GoogleConfigGuard } from './guards/google-config.guard';
 import { Public } from '../../common/decorators/public.decorator';
@@ -204,5 +205,13 @@ export class AuthController {
     const token = await this.authService.loginWithGoogleUser(req.user);
     const frontendUrl = getFrontendUrl();
     res.redirect(`${frontendUrl}/auth/callback?token=${encodeURIComponent(token)}`);
+  }
+
+  /** The mobile app signs in with Google natively and sends us the ID token to verify. */
+  @Public()
+  @SkipThrottle({ default: true })
+  @Post('google/mobile')
+  async googleMobileLogin(@Body() dto: GoogleTokenDto): Promise<LoginResponseDto> {
+    return this.authService.loginWithGoogleIdToken(dto.idToken);
   }
 }

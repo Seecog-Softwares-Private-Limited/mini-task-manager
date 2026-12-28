@@ -30,6 +30,7 @@ import { LoginResponseDto } from './dto/login-response.dto';
 import { SignupWithInviteDto } from './dto/signup-with-invite.dto';
 import { PublicSignupDto } from './dto/public-signup.dto';
 import type { Profile } from 'passport-google-oauth20';
+import { OAuth2Client } from 'google-auth-library';
 
 @Injectable()
 export class AuthService {
@@ -106,27 +107,60 @@ export class AuthService {
   }
 
   async validateGoogleUser(profile: Profile): Promise<{ id: string; email: string; fullName: string }> {
-    const googleId = profile.id;
     const email = (profile.emails?.[0]?.value || '').toLowerCase().trim();
     const fullName = profile.displayName || profile.name?.givenName || email.split('@')[0] || 'User';
-
     if (!email) {
       throw new BadRequestException('Google profile did not include an email address.');
     }
+    const user = await this.findOrCreateGoogleUser(profile.id, email, fullName);
+    return { id: user.id, email: user.email, fullName: user.fullName };
+  }
 
-    let user = await this.usersService.findByGoogleId(googleId);
-    if (user) {
-      return { id: user.id, email: user.email, fullName: user.fullName };
+  /** The mobile app signs in with Google natively and hands us the resulting ID token to verify. */
+  async loginWithGoogleIdToken(idToken: string): Promise<LoginResponseDto> {
+    const audience = [
+      process.env.GOOGLE_CLIENT_ID,
+      process.env.GOOGLE_IOS_CLIENT_ID,
+      process.env.GOOGLE_ANDROID_CLIENT_ID,
+    ].filter((id): id is string => Boolean(id));
+    if (audience.length === 0) {
+      throw new BadRequestException('Google sign-in is not set up on this server.');
     }
+
+    const client = new OAuth2Client();
+    let payload;
+    try {
+      const ticket = await client.verifyIdToken({ idToken, audience });
+      payload = ticket.getPayload();
+    } catch {
+      throw new UnauthorizedException('Google did not confirm your sign-in. Try again.');
+    }
+    const email = (payload?.email || '').toLowerCase().trim();
+    if (!payload?.sub || !email || payload.email_verified !== true) {
+      throw new UnauthorizedException('Google did not confirm your email.');
+    }
+    const fullName = payload.name || email.split('@')[0] || 'User';
+
+    const user = await this.findOrCreateGoogleUser(payload.sub, email, fullName);
+    return this.buildLoginResponse(user);
+  }
+
+  private async findOrCreateGoogleUser(
+    googleId: string,
+    email: string,
+    fullName: string,
+  ): Promise<UserEntity> {
+    let user = await this.usersService.findByGoogleId(googleId);
+    if (user) return user;
 
     user = await this.usersService.findByEmail(email);
     if (user) {
       await this.usersService.linkGoogleId(user.id, googleId);
-      return { id: user.id, email: user.email, fullName: user.fullName };
+      return user;
     }
 
     const userId = generateUuid();
-    await this.dataSource.manager.save(UserEntity, {
+    const created = await this.dataSource.manager.save(UserEntity, {
       id: userId,
       email,
       fullName,
@@ -135,9 +169,8 @@ export class AuthService {
       isEmailVerified: true,
     } as Partial<UserEntity>);
 
-    let org;
     try {
-      org = await this.organizationsService.create(userId, {
+      await this.organizationsService.create(userId, {
         name: 'My Workspace',
         slug: `workspace-${userId.replace(/-/g, '').slice(0, 12)}`,
       });
@@ -145,7 +178,7 @@ export class AuthService {
       // org creation may fail; user still exists
     }
 
-    return { id: userId, email, fullName };
+    return created as UserEntity;
   }
 
   async signup(
