@@ -394,6 +394,7 @@ export function TaskDetailModal({
   const [newCheckItem, setNewCheckItem] = React.useState("");
   const [expandedSubtaskId, setExpandedSubtaskId] = React.useState<string | null>(null);
   const [isRefreshingChecklist, setIsRefreshingChecklist] = React.useState(false);
+  const [checklistJustRefreshed, setChecklistJustRefreshed] = React.useState(false);
   const [isChecklistFontSheetOpen, setIsChecklistFontSheetOpen] = React.useState(false);
   const { fontFamily: checklistFontFamily, fontSize: checklistFontSize } = useChecklistFontPreference();
   const checklistTitleStyle = React.useMemo(
@@ -405,7 +406,13 @@ export function TaskDetailModal({
     if (!taskId || isRefreshingChecklist) return;
     setIsRefreshingChecklist(true);
     try {
-      await queryClient.invalidateQueries({ queryKey: ["task", taskId] });
+      // Keep the spin visible for a beat even when the refetch resolves instantly.
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: ["task", taskId] }),
+        new Promise((resolve) => setTimeout(resolve, 650)),
+      ]);
+      setChecklistJustRefreshed(true);
+      setTimeout(() => setChecklistJustRefreshed(false), 1400);
     } finally {
       setIsRefreshingChecklist(false);
     }
@@ -1614,12 +1621,20 @@ export function TaskDetailModal({
                               onClick={handleRefreshChecklist}
                               disabled={isRefreshingChecklist}
                               aria-label="Refresh checklist"
-                              className="flex h-6 w-6 items-center justify-center rounded-md text-muted-foreground/50 transition-colors hover:bg-violet-500/10 hover:text-violet-600 disabled:opacity-40 dark:hover:text-violet-400"
+                              className={cn(
+                                "flex items-center gap-1 rounded-full bg-violet-500/10 px-2 py-1 text-[11px] font-medium text-violet-600 shadow-sm ring-1 ring-violet-500/15 transition-all hover:bg-violet-500/15 hover:shadow active:scale-95 disabled:cursor-wait disabled:opacity-70 dark:text-violet-400",
+                                checklistJustRefreshed && "bg-emerald-500/10 text-emerald-600 ring-emerald-500/20 dark:text-emerald-400"
+                              )}
                             >
-                              <RefreshCw
-                                className={`h-3.5 w-3.5 ${isRefreshingChecklist ? "animate-spin" : ""}`}
-                                aria-hidden
-                              />
+                              {checklistJustRefreshed ? (
+                                <Check className="h-3 w-3" aria-hidden />
+                              ) : (
+                                <RefreshCw
+                                  className={`h-3 w-3 ${isRefreshingChecklist ? "animate-spin" : ""}`}
+                                  aria-hidden
+                                />
+                              )}
+                              <span>{checklistJustRefreshed ? "Refreshed" : "Refresh"}</span>
                             </button>
                           </div>
                           <p className="mt-0.5 text-xs text-muted-foreground/75">
