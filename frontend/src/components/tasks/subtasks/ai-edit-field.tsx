@@ -10,6 +10,11 @@ import { editTextWithAi } from "@/services/api/ai.api";
 import { parseApiError } from "@/services/api/client";
 import { cn } from "@/lib/utils";
 
+export interface AiEditFieldHandle {
+  /** Runs a ready-made instruction, with the same progress, Undo and errors as a typed one. */
+  run: (instruction: string) => void;
+}
+
 interface AiEditFieldProps {
   /** Current HTML of the description being edited. */
   value: string;
@@ -23,7 +28,10 @@ interface AiEditFieldProps {
 const EDITOR_TIDY_MS = 1000;
 
 /** One-line prompt that rewrites a description with AI. Give it a `key` per item being edited. */
-export function AiEditField({ value, onChange, onBusyChange, disabled, className }: AiEditFieldProps) {
+export const AiEditField = React.forwardRef<AiEditFieldHandle, AiEditFieldProps>(function AiEditField(
+  { value, onChange, onBusyChange, disabled, className },
+  ref
+) {
   const { toast } = useToast();
   const [instruction, setInstruction] = React.useState("");
   const [busy, setBusy] = React.useState(false);
@@ -48,22 +56,23 @@ export function AiEditField({ value, onChange, onBusyChange, disabled, className
 
   const canApply = instruction.trim().length > 0 && !busy && !disabled;
 
-  const apply = async () => {
-    if (!canApply) return;
+  const runInstruction = async (text: string): Promise<boolean> => {
+    if (busy || disabled) return false;
     setBusy(true);
     onBusyChange(true);
     try {
-      const html = await editTextWithAi({ text: value, format: "html", instruction: instruction.trim() });
+      const html = await editTextWithAi({ text: value, format: "html", instruction: text });
       // The user may have moved to another subtask while waiting.
-      if (!mounted.current) return;
+      if (!mounted.current) return false;
       const edited = DOMPurify.sanitize(html);
       applied.current = { value: edited, at: Date.now() };
       setPrevious(value);
       onChange(edited);
-      setInstruction("");
+      return true;
     } catch (err) {
-      if (!mounted.current) return;
+      if (!mounted.current) return false;
       toast({ title: "AI edit failed", description: parseApiError(err), variant: "error" });
+      return false;
     } finally {
       if (mounted.current) {
         setBusy(false);
@@ -71,6 +80,12 @@ export function AiEditField({ value, onChange, onBusyChange, disabled, className
       }
     }
   };
+
+  const apply = async () => {
+    if (canApply && (await runInstruction(instruction.trim()))) setInstruction("");
+  };
+
+  React.useImperativeHandle(ref, () => ({ run: (text) => void runInstruction(text) }));
 
   return (
     <div className="space-y-1">
@@ -124,4 +139,4 @@ export function AiEditField({ value, onChange, onBusyChange, disabled, className
       ) : null}
     </div>
   );
-}
+});

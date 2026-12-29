@@ -11,7 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
-import { AiEditField } from "@/components/tasks/subtasks/ai-edit-field";
+import { AiEditField, type AiEditFieldHandle } from "@/components/tasks/subtasks/ai-edit-field";
 import { DescriptionViewDialog } from "@/components/tasks/subtasks/description-view-dialog";
 import { SubtaskAssigneeSelector } from "@/components/tasks/subtask-assignee-selector";
 import { SubtaskDueDatePicker } from "@/components/tasks/subtask-due-date-picker";
@@ -37,10 +37,14 @@ import { useQueryClient } from "@tanstack/react-query";
 import { parseApiError } from "@/services/api/client";
 import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SUBTASK_TITLE_MAX_LENGTH, clampSubtaskTitle } from "@/lib/subtask-limits";
+import { normalizeDescriptionHtml } from "@/lib/task-description-html";
 import { cn } from "@/lib/utils";
 import { getSubtaskAssigneeIds, subtaskAssigneesEqual, withSubtaskAssignees } from "@/lib/subtask-assignees";
-import { Bell, Check, ChevronDown, MessageSquare, StickyNote } from "lucide-react";
+import { Bell, Check, ChevronDown, Loader2, MessageSquare, StickyNote, WandSparkles } from "lucide-react";
 import { AssignmentAuditCard } from "@/components/tasks/assignment-audit-card";
+
+const FORMAT_DESCRIPTION_PROMPT =
+  "Go through the description properly with proper understanding and then format the content properly in premium manner with emojis";
 
 const SubtaskDescriptionEditor = dynamic(
   () =>
@@ -198,6 +202,7 @@ export function SubtaskDetailPanel({
   const queryClient = useQueryClient();
   const [draft, setDraft] = React.useState(initialDraft);
   const [aiBusy, setAiBusy] = React.useState(false);
+  const aiEditRef = React.useRef<AiEditFieldHandle>(null);
   const [discardConfirmOpen, setDiscardConfirmOpen] = React.useState(false);
   const baselineRef = React.useRef(initialDraft);
   const titleRef = React.useRef<HTMLTextAreaElement>(null);
@@ -467,7 +472,29 @@ export function SubtaskDetailPanel({
       <div className="space-y-1.5">
         <div className="flex items-center justify-between gap-2">
           <Label className="text-xs font-semibold text-muted-foreground">Description</Label>
-          <DescriptionViewDialog title={draft.title} value={draft.description ?? ""} />
+          <div className="flex items-center gap-1">
+            {!readOnly ? (
+              <Button
+                type="button"
+                variant="ghost"
+                size="icon"
+                className="h-7 w-7 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                disabled={
+                  fieldsDisabled || saving || aiBusy || !normalizeDescriptionHtml(draft.description ?? "")
+                }
+                onClick={() => aiEditRef.current?.run(FORMAT_DESCRIPTION_PROMPT)}
+                aria-label="Format description with AI"
+                title="Format description with AI"
+              >
+                {aiBusy ? (
+                  <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                ) : (
+                  <WandSparkles className="h-4 w-4" aria-hidden />
+                )}
+              </Button>
+            ) : null}
+            <DescriptionViewDialog title={draft.title} value={draft.description ?? ""} />
+          </div>
         </div>
         <SubtaskDescriptionEditor
           value={draft.description ?? ""}
@@ -478,6 +505,7 @@ export function SubtaskDetailPanel({
         {!readOnly ? (
           <AiEditField
             key={draft.id}
+            ref={aiEditRef}
             value={draft.description ?? ""}
             onChange={(html) => update("description", html)}
             onBusyChange={setAiBusy}
