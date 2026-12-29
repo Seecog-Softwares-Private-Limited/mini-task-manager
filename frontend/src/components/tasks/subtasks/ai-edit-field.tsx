@@ -2,14 +2,18 @@
 
 import * as React from "react";
 import DOMPurify from "dompurify";
-import { Loader2, Sparkles } from "lucide-react";
+import { Loader2, Sparkles, WandSparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { useToast } from "@/components/ui/use-toast";
 import { editTextWithAi } from "@/services/api/ai.api";
 import { parseApiError } from "@/services/api/client";
 import { cn } from "@/lib/utils";
-import { ICON_TONE } from "@/lib/icon-tones";
+import { normalizeDescriptionHtml } from "@/lib/task-description-html";
+import { ICON_TILE, ICON_TILE_BUTTON, ICON_TONE } from "@/lib/icon-tones";
+
+const FORMAT_DESCRIPTION_PROMPT =
+  "Go through the description properly with proper understanding and then format the content properly in premium manner with emojis";
 
 export interface AiEditFieldHandle {
   /** Runs a ready-made instruction, with the same progress, Undo and errors as a typed one. */
@@ -23,6 +27,8 @@ interface AiEditFieldProps {
   onBusyChange: (busy: boolean) => void;
   disabled?: boolean;
   className?: string;
+  /** Shown beside Undo after an edit. */
+  appliedHint?: string;
 }
 
 /** The editor can tidy the HTML it is given and report that as a change. It does so at once. */
@@ -30,7 +36,7 @@ const EDITOR_TIDY_MS = 1000;
 
 /** One-line prompt that rewrites a description with AI. Give it a `key` per item being edited. */
 export const AiEditField = React.forwardRef<AiEditFieldHandle, AiEditFieldProps>(function AiEditField(
-  { value, onChange, onBusyChange, disabled, className },
+  { value, onChange, onBusyChange, disabled, className, appliedHint = "Check it before you save." },
   ref
 ) {
   const { toast } = useToast();
@@ -124,7 +130,7 @@ export const AiEditField = React.forwardRef<AiEditFieldHandle, AiEditFieldProps>
       </div>
       {previous !== null && !busy ? (
         <p className="text-xs text-muted-foreground" role="status">
-          Description updated. Check it before you save.{" "}
+          Description updated. {appliedHint}{" "}
           <button
             type="button"
             className="rounded font-semibold text-primary hover:underline focus-visible:outline-none focus-visible:ring-2 focus-visible:ring-primary"
@@ -141,3 +147,33 @@ export const AiEditField = React.forwardRef<AiEditFieldHandle, AiEditFieldProps>
     </div>
   );
 });
+
+interface FormatDescriptionButtonProps {
+  /** The AI field that does the work and offers Undo. */
+  fieldRef: React.RefObject<AiEditFieldHandle | null>;
+  value: string;
+  busy: boolean;
+  disabled?: boolean;
+}
+
+/** Wand icon that formats the whole description in one click. */
+export function FormatDescriptionButton({ fieldRef, value, busy, disabled }: FormatDescriptionButtonProps) {
+  return (
+    <Button
+      type="button"
+      variant="ghost"
+      size="icon"
+      className={cn("h-7 w-7 rounded-lg", ICON_TILE.violet, ICON_TILE_BUTTON.violet)}
+      disabled={disabled || busy || !normalizeDescriptionHtml(value)}
+      onClick={() => fieldRef.current?.run(FORMAT_DESCRIPTION_PROMPT)}
+      aria-label="Format description with AI"
+      title="Format description with AI"
+    >
+      {busy ? (
+        <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+      ) : (
+        <WandSparkles className="h-4 w-4" aria-hidden />
+      )}
+    </Button>
+  );
+}

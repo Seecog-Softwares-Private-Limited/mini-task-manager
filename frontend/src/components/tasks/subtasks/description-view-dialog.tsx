@@ -34,13 +34,14 @@ const CONTENT_CLASS = cn(
 );
 
 interface DescriptionViewDialogProps {
+  kind?: "Task" | "Subtask";
   title: string;
   /** Description as it is now, including unsaved edits. */
   value: string;
 }
 
 /** View icon that opens the full description, read-only, in a large popup. */
-export function DescriptionViewDialog({ title, value }: DescriptionViewDialogProps) {
+export function DescriptionViewDialog({ kind = "Subtask", title, value }: DescriptionViewDialogProps) {
   const [open, setOpen] = React.useState(false);
   const isEmpty = !normalizeDescriptionHtml(value) && !/<img\b/i.test(value);
   const isHtml = taskDescriptionLooksLikeHtml(value);
@@ -49,7 +50,7 @@ export function DescriptionViewDialog({ title, value }: DescriptionViewDialogPro
     [open, isHtml, value]
   );
 
-  // Following a link in this tab would lose unsaved subtask edits.
+  // Following a link in this tab would lose unsaved edits.
   const openLinkInNewTab = (event: React.MouseEvent) => {
     const link = (event.target as HTMLElement).closest("a");
     if (!link?.href) return;
@@ -73,6 +74,7 @@ export function DescriptionViewDialog({ title, value }: DescriptionViewDialogPro
         </Button>
       </DialogTrigger>
       <DialogContent
+        data-description-view
         // The slide classes keep the popup centred while it zooms in and out.
         className="flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl p-0 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-1/2 data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-1/2 sm:rounded-2xl"
         overlayClassName="bg-slate-950/60 backdrop-blur-sm"
@@ -86,9 +88,9 @@ export function DescriptionViewDialog({ title, value }: DescriptionViewDialogPro
             <FileText className="h-5 w-5" />
           </span>
           <div className="min-w-0">
-            <DialogDescription className="text-xs font-medium">Subtask description</DialogDescription>
+            <DialogDescription className="text-xs font-medium">{kind} description</DialogDescription>
             <DialogTitle className="mt-0.5 line-clamp-2 break-words text-lg leading-snug">
-              {title.trim() || "Untitled subtask"}
+              {title.trim() || `Untitled ${kind.toLowerCase()}`}
             </DialogTitle>
           </div>
         </div>

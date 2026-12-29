@@ -66,6 +66,9 @@ import { fetchAttachments } from "@/services/api/attachments.api";
 import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
 import { ICON_TONE } from "@/lib/icon-tones";
+import { useLeaveArea } from "@/hooks/use-leave-area";
+import { AiEditField, FormatDescriptionButton, type AiEditFieldHandle } from "@/components/tasks/subtasks/ai-edit-field";
+import { DescriptionViewDialog } from "@/components/tasks/subtasks/description-view-dialog";
 import { generateClientId } from "@/lib/generate-client-id";
 import { SUBTASK_TITLE_MAX_LENGTH, clampSubtaskTitle } from "@/lib/subtask-limits";
 
@@ -428,6 +431,14 @@ export function TaskDetailModal({
   const [editingDescription, setEditingDescription] = React.useState("");
   const editingDescriptionRef = React.useRef(editingDescription);
   editingDescriptionRef.current = editingDescription;
+  const descriptionAreaRef = React.useRef<HTMLDivElement>(null);
+  const aiEditRef = React.useRef<AiEditFieldHandle>(null);
+  const [descriptionAiBusy, setDescriptionAiBusy] = React.useState(false);
+  const handleDescriptionAiBusy = React.useCallback((busy: boolean) => {
+    setDescriptionAiBusy(busy);
+    // Open the editor up front, so the result lands there for checking before it is saved.
+    if (busy) setIsEditingDescription(true);
+  }, []);
   const [isDescriptionExpanded, setIsDescriptionExpanded] = React.useState(false);
   const [isEditingStoryPoints, setIsEditingStoryPoints] = React.useState(false);
   const [editingStoryPointsValue, setEditingStoryPointsValue] = React.useState("");
@@ -473,6 +484,9 @@ export function TaskDetailModal({
     enabled: open && Boolean(task?.recurringTemplateId),
     staleTime: 60_000,
   });
+
+  // An open edit belongs to the task it was started on.
+  React.useEffect(() => setIsEditingDescription(false), [taskId]);
 
   React.useEffect(() => {
     if (!task) return;
@@ -1292,19 +1306,49 @@ export function TaskDetailModal({
   }, [task, updateMutation]);
 
   const cancelDescriptionEdit = React.useCallback(() => {
-    if (!task) return;
+    if (!task || descriptionAiBusy) return;
     setIsEditingDescription(false);
     setEditingDescription(task.description ?? "");
-  }, [task]);
+  }, [task, descriptionAiBusy]);
+
+  useLeaveArea(descriptionAreaRef, isEditingDescription && !descriptionAiBusy, commitDescriptionEdit);
+
+  /** Closing counts as clicking outside the editor, so it saves an open description edit too. */
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && task && isEditingDescription) {
+      const next = normalizeDescriptionHtml(editingDescriptionRef.current);
+      setIsEditingDescription(false);
+      if (next !== normalizeDescriptionHtml(task.description ?? "")) {
+        // Not updateMutation: it reads `taskId`, which the parent clears on close.
+        updateTask(task.id, { description: next })
+          .then((updated) => {
+            queryClient.setQueryData(["task", task.id], updated);
+            syncTaskIntoListCache(updated);
+            onTaskUpdated?.(updated);
+            toast({ title: "Task updated", variant: "success" });
+          })
+          .catch((err) =>
+            toast({ title: "Could not save the description", description: parseApiError(err), variant: "error" })
+          );
+      }
+    }
+    onOpenChange(nextOpen);
+  };
+
+  const currentDescription = isEditingDescription ? editingDescription : (task?.description ?? "");
 
   return (
     <>
     {celebrationLayer}
-    <Sheet open={open} onOpenChange={onOpenChange}>
+    <Sheet open={open} onOpenChange={handleOpenChange}>
       <SheetContent
         side="right"
         showClose={false}
-        onEscapeKeyDown={() => onOpenChange(false)}
+        onEscapeKeyDown={(event) => {
+          if (!isEditingDescription) return;
+          event.preventDefault();
+          cancelDescriptionEdit();
+        }}
         onFocusOutside={(event) => {
           if (isTinyMceUiTarget(event.target)) {
             event.preventDefault();
@@ -1475,7 +1519,7 @@ export function TaskDetailModal({
                   variant="ghost"
                   size="icon"
                   className="h-9 w-9 shrink-0 rounded-full"
-                  onClick={() => onOpenChange(false)}
+                  onClick={() => handleOpenChange(false)}
                   type="button"
                   aria-label="Close"
                   disabled={updateMutation.isPending}
@@ -1489,21 +1533,33 @@ export function TaskDetailModal({
               {/* Left: unified work + comments + activity */}
               <div className="flex min-h-0 min-w-0 flex-1 flex-col gap-6 overscroll-y-contain p-5 pb-10 lg:overflow-y-auto lg:p-8 lg:pb-10">
                   <div className={cn(tdWorkUnified, "min-w-0")}>
-                    <div className={tdWorkSection}>
-                      <h3 className={cn(tdMainSectionHeading, "mb-4 flex items-center gap-2")}>
+                    <div ref={descriptionAreaRef} className={tdWorkSection}>
+                      <div className="mb-4 flex items-center justify-between gap-2">
+                      <h3 className={cn(tdMainSectionHeading, "flex items-center gap-2")}>
                         <span className="flex h-8 w-8 items-center justify-center rounded-lg bg-primary/10 text-primary ring-1 ring-primary/15">
                           <FileText className="h-4 w-4" aria-hidden />
                         </span>
                         Description
                       </h3>
+                        <div className="flex items-center gap-1.5">
+                          {canEditTitleAndDescription ? (
+                            <FormatDescriptionButton
+                              fieldRef={aiEditRef}
+                              value={currentDescription}
+                              busy={descriptionAiBusy}
+                              disabled={updateMutation.isPending}
+                            />
+                          ) : null}
+                          <DescriptionViewDialog kind="Task" title={task.title} value={currentDescription} />
+                        </div>
+                      </div>
                     {isEditingDescription ? (
                       <TaskDescriptionEditor
                         key={`${task.id}-desc-edit`}
                         value={editingDescription}
                         onChange={setEditingDescription}
-                        onCommit={commitDescriptionEdit}
                         onCancel={cancelDescriptionEdit}
-                        disabled={updateMutation.isPending}
+                        disabled={updateMutation.isPending || descriptionAiBusy}
                         taskId={task.id}
                         existingImageAttachments={imageAttachments}
                         onAttachmentUploaded={() => {
@@ -1544,7 +1600,9 @@ export function TaskDetailModal({
                           const isHtml = taskDescriptionLooksLikeHtml(raw);
                           const safeHtml = isHtml ? sanitizeTaskDescriptionHtml(raw) : "";
                           const plainLen = taskDescriptionPlainLength(raw);
-                          const showToggle = plainLen > 180;
+                          // Short but tall text, such as a list, is cut off too.
+                          const lineCount = raw.match(/<\/(p|li|h[1-6]|tr|pre|blockquote)>|<br|\n(?!\s*<)/gi)?.length ?? 0;
+                          const showToggle = plainLen > 180 || lineCount > 3;
                           return (
                             <>
                               {raw ? (
@@ -1596,6 +1654,22 @@ export function TaskDetailModal({
                       </div>
                       </>
                     )}
+                      {canEditTitleAndDescription ? (
+                        <div className="mt-4">
+                          <AiEditField
+                            key={task.id}
+                            ref={aiEditRef}
+                            value={currentDescription}
+                            onChange={(html) => {
+                              setEditingDescription(html);
+                              setIsEditingDescription(true);
+                            }}
+                            onBusyChange={handleDescriptionAiBusy}
+                            disabled={updateMutation.isPending}
+                            appliedHint="Check it, then click outside to save."
+                          />
+                        </div>
+                      ) : null}
                     </div>
 
                     <div className={tdWorkSectionDivider} aria-hidden />

@@ -11,7 +11,6 @@ import {
   getClipboardImageFile,
   normalizePastedImageFile,
 } from "@/lib/task-clipboard-image";
-import { isTinyMceFocusActive } from "@/lib/tinymce-dialog";
 import { registerPremiumColorButton } from "@/lib/tinymce-color-picker";
 
 import type { TaskAttachment } from "@/types/api";
@@ -22,8 +21,6 @@ const TINYMCE_SCRIPT = `https://cdn.jsdelivr.net/npm/tinymce@${TINYMCE_VERSION}/
 export interface TaskDescriptionEditorProps {
   value: string;
   onChange: (html: string) => void;
-  /** Called after focus leaves the editor (debounced; cancelled if focus returns, e.g. toolbar). */
-  onCommit: () => void;
   onCancel: () => void;
   disabled?: boolean;
   className?: string;
@@ -42,7 +39,6 @@ export interface TaskDescriptionEditorProps {
 export function TaskDescriptionEditor({
   value,
   onChange,
-  onCommit,
   onCancel,
   disabled,
   className,
@@ -53,10 +49,7 @@ export function TaskDescriptionEditor({
 }: TaskDescriptionEditorProps) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
-  const blurTimerRef = React.useRef<ReturnType<typeof setTimeout> | null>(null);
-  const onCommitRef = React.useRef(onCommit);
   const onCancelRef = React.useRef(onCancel);
-  onCommitRef.current = onCommit;
   onCancelRef.current = onCancel;
 
   const { items, addPastedFile, removeItem } = useTaskDescriptionImagePaste({
@@ -66,21 +59,6 @@ export function TaskDescriptionEditor({
     onUploadSuccess: onAttachmentUploaded,
     onError: onPasteError,
   });
-
-  const clearBlurTimer = React.useCallback(() => {
-    if (blurTimerRef.current) {
-      clearTimeout(blurTimerRef.current);
-      blurTimerRef.current = null;
-    }
-  }, []);
-
-  const scheduleCommit = React.useCallback(() => {
-    clearBlurTimer();
-    blurTimerRef.current = setTimeout(() => {
-      blurTimerRef.current = null;
-      onCommitRef.current();
-    }, 320);
-  }, [clearBlurTimer]);
 
   const handleEditorPaste = React.useCallback(
     (editor: TinyMceEditorType, event: ClipboardEvent) => {
@@ -138,20 +116,10 @@ export function TaskDescriptionEditor({
       `,
       setup(editor: TinyMceEditorType) {
         registerPremiumColorButton(editor);
-        editor.on("blur", () => {
-          window.setTimeout(() => {
-            if (isTinyMceFocusActive(editor.getContainer())) return;
-            scheduleCommit();
-          }, 120);
-        });
-        editor.on("focus", () => {
-          clearBlurTimer();
-        });
         editor.on("keydown", (e: KeyboardEvent) => {
           if (e.key === "Escape") {
             e.preventDefault();
             e.stopPropagation();
-            clearBlurTimer();
             onCancelRef.current();
           }
         });
@@ -160,10 +128,8 @@ export function TaskDescriptionEditor({
         });
       },
     }),
-    [isDark, scheduleCommit, clearBlurTimer, handleEditorPaste]
+    [isDark, handleEditorPaste]
   );
-
-  React.useEffect(() => () => clearBlurTimer(), [clearBlurTimer]);
 
   return (
     <div className={cn("space-y-3", className)}>
