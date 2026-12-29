@@ -32,6 +32,17 @@ const PURIFY_OPTIONS = {
   ALLOW_DATA_ATTR: false,
 } as const;
 
+/** Also keeps tables and images, for views that must show everything the editor shows. */
+const FULL_CONTENT_PURIFY_OPTIONS = {
+  ALLOWED_TAGS: [
+    ...ALLOWED_TAGS,
+    "h5", "h6", "div", "hr", "del", "sub", "sup", "img",
+    "table", "caption", "thead", "tbody", "tfoot", "tr", "th", "td",
+  ],
+  ALLOWED_ATTR: [...ALLOWED_ATTR, "src", "alt", "colspan", "rowspan"],
+  ALLOW_DATA_ATTR: false,
+};
+
 /** Matches a single CSS color value this app's color picker can produce. */
 const SAFE_COLOR_VALUE = /^(#[0-9a-f]{3,8}|rgba?\([0-9.,\s%]+\)|hsla?\([0-9.,%\s]+\)|[a-z]+)$/i;
 
@@ -68,7 +79,7 @@ function sanitizeTaskDescriptionHtmlServer(html: string): string {
   return restrictStyleToColor(cleaned);
 }
 
-type DomPurifyLike = { sanitize: (html: string, cfg: typeof PURIFY_OPTIONS) => string };
+type DomPurifyLike = { sanitize: (html: string, cfg: typeof FULL_CONTENT_PURIFY_OPTIONS | typeof PURIFY_OPTIONS) => string };
 
 let browserPurify: DomPurifyLike | null = null;
 
@@ -81,11 +92,16 @@ function getBrowserPurify(): DomPurifyLike {
 }
 
 /** Safe HTML for task description (read view). */
-export function sanitizeTaskDescriptionHtml(html: string): string {
+export function sanitizeTaskDescriptionHtml(
+  html: string,
+  { fullContent = false }: { fullContent?: boolean } = {},
+): string {
   if (typeof window === "undefined") {
     return sanitizeTaskDescriptionHtmlServer(html);
   }
-  return restrictStyleToColor(getBrowserPurify().sanitize(html, PURIFY_OPTIONS));
+  return restrictStyleToColor(
+    getBrowserPurify().sanitize(html, fullContent ? FULL_CONTENT_PURIFY_OPTIONS : PURIFY_OPTIONS),
+  );
 }
 
 /** Rough plain-text length for “show more” / previews (works without DOM). */

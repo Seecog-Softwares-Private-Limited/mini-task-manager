@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { AiEditField } from "@/components/tasks/subtasks/ai-edit-field";
+import { DescriptionViewDialog } from "@/components/tasks/subtasks/description-view-dialog";
 import { SubtaskAssigneeSelector } from "@/components/tasks/subtask-assignee-selector";
 import { SubtaskDueDatePicker } from "@/components/tasks/subtask-due-date-picker";
 import { SubtaskStatusSelector } from "@/components/tasks/subtask-status-selector";
@@ -464,7 +465,10 @@ export function SubtaskDetailPanel({
       </div>
 
       <div className="space-y-1.5">
-        <Label className="text-xs font-semibold text-muted-foreground">Description</Label>
+        <div className="flex items-center justify-between gap-2">
+          <Label className="text-xs font-semibold text-muted-foreground">Description</Label>
+          <DescriptionViewDialog title={draft.title} value={draft.description ?? ""} />
+        </div>
         <SubtaskDescriptionEditor
           value={draft.description ?? ""}
           onChange={(html) => update("description", html)}
