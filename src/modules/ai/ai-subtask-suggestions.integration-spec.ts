@@ -1,5 +1,7 @@
 import { BadRequestException, ForbiddenException, NotFoundException, ServiceUnavailableException, UnprocessableEntityException, ValidationPipe } from '@nestjs/common';
 import { GUARDS_METADATA } from '@nestjs/common/constants';
+import { Reflector } from '@nestjs/core';
+import { RolesGuard } from '../auth/guards/roles.guard';
 import { ConfigService } from '@nestjs/config';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantGuard } from '../auth/guards/tenant.guard';
@@ -389,6 +391,18 @@ describe('AiController guards', () => {
   it('requires JWT and tenant guards', () => {
     const guards = Reflect.getMetadata(GUARDS_METADATA, AiController) as unknown[];
     expect(guards).toEqual(expect.arrayContaining([JwtAuthGuard, TenantGuard]));
+  });
+
+  it.each(['suggest', 'edit'] as const)('allows only owners and admins to use %s', (method) => {
+    const handler = AiController.prototype[method];
+    expect(Reflect.getMetadata(GUARDS_METADATA, handler)).toContain(RolesGuard);
+    const allows = (role: string) =>
+      new RolesGuard(new Reflector()).canActivate({
+        getHandler: () => handler,
+        getClass: () => AiController,
+        switchToHttp: () => ({ getRequest: () => ({ user: { roles: [role] } }) }),
+      } as never);
+    expect(['owner', 'admin', 'member', 'viewer'].map(allows)).toEqual([true, true, false, false]);
   });
 });
 

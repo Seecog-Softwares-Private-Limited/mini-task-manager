@@ -34,6 +34,7 @@ import { useTaskCreatedCelebration } from "@/components/tasks/task-create-celebr
 import { parseApiError } from "@/services/api/client";
 import { useAuth } from "@/hooks/use-auth";
 import { useOrgRole } from "@/hooks/use-org-role";
+import { usePermissions } from "@/hooks/use-permissions";
 import {
   canUserDeleteTask,
   canUserEditTaskFully,
@@ -664,6 +665,7 @@ export function TaskDetailModal({
     isOwner || isAdmin || isAssignee || isReporter || orgRoleIsOwner || orgRoleIsAdmin;
   const canEditSubtasks =
     canManageAssignees || isAssignee || isReporter || orgRoleIsOwner || orgRoleIsAdmin;
+  const { canUseAi } = usePermissions();
   const isViewOnly = !canEditWorkflowFields;
 
   /** Subtask assignees are limited to members assigned on the parent task. */
@@ -1548,7 +1550,7 @@ export function TaskDetailModal({
                         Description
                       </h3>
                         <div className="flex items-center gap-1.5">
-                          {canEditTitleAndDescription ? (
+                          {canUseAi && canEditTitleAndDescription ? (
                             <FormatDescriptionButton
                               fieldRef={aiEditRef}
                               value={currentDescription}
@@ -1660,7 +1662,7 @@ export function TaskDetailModal({
                       </div>
                       </>
                     )}
-                      {canEditTitleAndDescription ? (
+                      {canUseAi && canEditTitleAndDescription ? (
                         <div className="mt-4">
                           <AiEditField
                             key={task.id}
@@ -1741,7 +1743,7 @@ export function TaskDetailModal({
                         </div>
                         <div className="h-8 w-px shrink-0 bg-border/60" aria-hidden />
                         <div className="flex shrink-0 items-center gap-2">
-                        {canEditSubtasks ? (
+                        {canUseAi && canEditSubtasks ? (
                           <SubtaskSuggestionsSheet
                             key={task.id}
                             taskTitle={task.title}

@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { usePermissions } from "@/hooks/use-permissions";
 import { AiEditField, FormatDescriptionButton, type AiEditFieldHandle } from "@/components/tasks/subtasks/ai-edit-field";
 import { DescriptionViewDialog } from "@/components/tasks/subtasks/description-view-dialog";
 import { SubtaskAssigneeSelector } from "@/components/tasks/subtask-assignee-selector";
@@ -196,6 +197,7 @@ export function SubtaskDetailPanel({
 }: SubtaskDetailPanelProps) {
   const { toast } = useToast();
   const { user } = useAuth();
+  const { canUseAi } = usePermissions();
   const queryClient = useQueryClient();
   const [draft, setDraft] = React.useState(initialDraft);
   const [aiBusy, setAiBusy] = React.useState(false);
@@ -470,7 +472,7 @@ export function SubtaskDetailPanel({
         <div className="flex items-center justify-between gap-2">
           <Label className="text-xs font-semibold text-muted-foreground">Description</Label>
           <div className="flex items-center gap-1">
-            {!readOnly ? (
+            {canUseAi && !readOnly ? (
               <FormatDescriptionButton
                 fieldRef={aiEditRef}
                 value={draft.description ?? ""}
@@ -487,7 +489,7 @@ export function SubtaskDetailPanel({
           onPaste={handleDescriptionPaste}
           disabled={fieldsDisabled || aiBusy}
         />
-        {!readOnly ? (
+        {canUseAi && !readOnly ? (
           <AiEditField
             key={draft.id}
             ref={aiEditRef}

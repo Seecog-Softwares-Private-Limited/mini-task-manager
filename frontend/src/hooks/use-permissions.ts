@@ -20,6 +20,8 @@ export function usePermissions() {
   const canInviteMembers = isOwner || isAdmin;
   /** Only the workspace owner assigns which projects each user can see. */
   const canManageProjectAccess = isOwner;
+  /** AI edits and suggestions; the server enforces the same rule. */
+  const canUseAi = isOwner || isAdmin;
   const canCreateProjects = true; // owner, admin, member
   const canCreateTasks = true; // owner, admin, member
   const canExportData = true; // owner, admin, member
@@ -33,6 +35,7 @@ export function usePermissions() {
     canManageWebhooks,
     canInviteMembers,
     canManageProjectAccess,
+    canUseAi,
     canCreateProjects,
     canCreateTasks,
     canExportData,
@@ -51,6 +54,7 @@ export function usePermissions() {
     canManageWebhooks,
     canInviteMembers,
     canManageProjectAccess,
+    canUseAi,
     canCreateProjects,
     canCreateTasks,
     canExportData,

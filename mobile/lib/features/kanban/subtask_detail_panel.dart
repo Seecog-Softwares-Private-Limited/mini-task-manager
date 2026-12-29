@@ -134,6 +134,12 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
   /// An AI edit of the description is in progress.
   bool _aiBusy = false;
 
+  /// AI is for workspace owners and admins; the server enforces the same rule.
+  bool get _canUseAi {
+    final role = ref.watch(selectedOrgProvider)?.myRole?.toLowerCase();
+    return role == 'owner' || role == 'admin';
+  }
+
   @override
   void initState() {
     super.initState();
@@ -1122,14 +1128,16 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
                   ),
                 ),
               ),
-              const SizedBox(height: AppSpacing.sm),
-              AiEditField(
-                key: ValueKey('ai-edit-${widget.subtask.id}'),
-                target: _descriptionController,
-                organizationId: widget.organizationId,
-                enabled: !widget.saving,
-                onBusyChanged: (busy) => setState(() => _aiBusy = busy),
-              ),
+              if (_canUseAi) ...[
+                const SizedBox(height: AppSpacing.sm),
+                AiEditField(
+                  key: ValueKey('ai-edit-${widget.subtask.id}'),
+                  target: _descriptionController,
+                  organizationId: widget.organizationId,
+                  enabled: !widget.saving,
+                  onBusyChanged: (busy) => setState(() => _aiBusy = busy),
+                ),
+              ],
             ],
           ),
         ),

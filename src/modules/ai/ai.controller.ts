@@ -4,6 +4,8 @@ import { CurrentUserId } from '../../common/decorators/current-user.decorator';
 import { TenantId } from '../../common/decorators/tenant.decorator';
 import { JwtAuthGuard } from '../auth/guards/jwt-auth.guard';
 import { TenantGuard } from '../auth/guards/tenant.guard';
+import { RolesGuard } from '../auth/guards/roles.guard';
+import { Roles } from '../../common/decorators/roles.decorator';
 import { SuggestSubtasksRequestDto } from './dto/suggest-subtasks-request.dto';
 import { SubtaskSuggestionsResponseDto } from './dto/subtask-suggestions-response.dto';
 import { SubtaskSuggestionsService } from './subtask-suggestions.service';
@@ -23,6 +25,8 @@ export class AiController {
     private readonly editText: EditTextService,
   ) {}
 
+  @UseGuards(RolesGuard)
+  @Roles('owner', 'admin')
   @Post('subtask-suggestions')
   suggest(
     @TenantId() tenantId: string,
@@ -33,6 +37,8 @@ export class AiController {
   }
 
   /** Applies a free-text instruction (format, calculate, rewrite) to a description. Saves nothing. */
+  @UseGuards(RolesGuard)
+  @Roles('owner', 'admin')
   @Post('edit-text')
   edit(
     @TenantId() tenantId: string,
