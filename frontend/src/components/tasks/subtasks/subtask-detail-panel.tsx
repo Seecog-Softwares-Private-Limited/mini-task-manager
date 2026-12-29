@@ -39,6 +39,7 @@ import { ConfirmDialog } from "@/components/ui/confirm-dialog";
 import { SUBTASK_TITLE_MAX_LENGTH, clampSubtaskTitle } from "@/lib/subtask-limits";
 import { normalizeDescriptionHtml } from "@/lib/task-description-html";
 import { cn } from "@/lib/utils";
+import { ICON_TILE, ICON_TILE_BUTTON, ICON_TONE } from "@/lib/icon-tones";
 import { getSubtaskAssigneeIds, subtaskAssigneesEqual, withSubtaskAssignees } from "@/lib/subtask-assignees";
 import { Bell, Check, ChevronDown, Loader2, MessageSquare, StickyNote, WandSparkles } from "lucide-react";
 import { AssignmentAuditCard } from "@/components/tasks/assignment-audit-card";
@@ -386,7 +387,7 @@ export function SubtaskDetailPanel({
             onClick={onOpenNotes}
             disabled={Boolean(disabled)}
           >
-            <StickyNote className="h-3.5 w-3.5 shrink-0" />
+            <StickyNote className={cn("h-3.5 w-3.5 shrink-0", ICON_TONE.amber)} />
             <span className="truncate">
               {notePreview?.trim() ? notePreview.trim() : "Add a note"}
             </span>
@@ -478,7 +479,7 @@ export function SubtaskDetailPanel({
                 type="button"
                 variant="ghost"
                 size="icon"
-                className="h-7 w-7 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary"
+                className={cn("h-7 w-7 rounded-lg", ICON_TILE.violet, ICON_TILE_BUTTON.violet)}
                 disabled={
                   fieldsDisabled || saving || aiBusy || !normalizeDescriptionHtml(draft.description ?? "")
                 }
@@ -523,7 +524,7 @@ export function SubtaskDetailPanel({
           className="h-9 w-full justify-start gap-2"
           onClick={onOpenNotes}
         >
-          <MessageSquare className="h-3.5 w-3.5 shrink-0" />
+          <MessageSquare className={cn("h-3.5 w-3.5 shrink-0", ICON_TONE.sky)} />
           <span className="truncate">
             {notePreview?.trim()
               ? `Comments · ${notePreview.trim()}`
@@ -625,7 +626,7 @@ export function SubtaskDetailPanel({
                   aria-label="Notify checklist members"
                 >
                   <span className="flex min-w-0 flex-1 items-center gap-2.5">
-                    <Bell className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                    <Bell className={cn("h-4 w-4 shrink-0", ICON_TONE.amber)} aria-hidden />
                     <span className="truncate">
                       {NOTIFY_OPTIONS.find(
                         (o) =>

@@ -2,6 +2,7 @@
 
 import { useEffect, useMemo, useRef, useState } from "react";
 import { cn, formatRelativeTime } from "@/lib/utils";
+import { ICON_TONE } from "@/lib/icon-tones";
 import { stripHtmlToPlainText } from "@/lib/project-description-plain";
 import {
   APP_CHIP_BASE,
@@ -425,7 +426,7 @@ function SubtaskProgressInline({
     <div className="mt-1.5 space-y-0.5">
       <div className="flex items-center justify-between gap-2 text-[10px] font-medium tabular-nums text-muted-foreground">
         <span className="inline-flex items-center gap-1">
-          <ListChecks className="h-2.5 w-2.5 opacity-70" aria-hidden />
+          <ListChecks className={cn("h-2.5 w-2.5", ICON_TONE.violet)} aria-hidden />
           Subtasks
         </span>
         <span>
@@ -508,13 +509,13 @@ export function TaskMetaRow({
     <div className={cn("flex items-center gap-2.5 text-[10px] font-medium tabular-nums text-muted-foreground", className)}>
       {commentsCount > 0 ? (
         <span className="inline-flex items-center gap-1" aria-label={`${commentsCount} comments`}>
-          <MessageSquare className="h-3 w-3 opacity-70" strokeWidth={2} />
+          <MessageSquare className={cn("h-3 w-3", ICON_TONE.sky)} strokeWidth={2} />
           {commentsCount}
         </span>
       ) : null}
       {attachmentsCount > 0 ? (
         <span className="inline-flex items-center gap-1" aria-label={`${attachmentsCount} attachments`}>
-          <Paperclip className="h-3 w-3 opacity-70" strokeWidth={2} />
+          <Paperclip className={cn("h-3 w-3", ICON_TONE.indigo)} strokeWidth={2} />
           {attachmentsCount}
         </span>
       ) : null}
@@ -990,7 +991,7 @@ export function TaskCard({
                 quickActions.onTogglePin?.(task);
               }}
             >
-              <Pin className={cn("h-3.5 w-3.5", isPinned && "fill-current")} />
+              <Pin className={cn("h-3.5 w-3.5", ICON_TONE.amber, isPinned && "fill-current")} />
             </Button>
           ) : null}
           <Button
@@ -1005,7 +1006,7 @@ export function TaskCard({
               onTaskClick?.(task);
             }}
           >
-            <ArrowUpRight className="h-3 w-3" />
+            <ArrowUpRight className={cn("h-3 w-3", ICON_TONE.sky)} />
           </Button>
           {recurringBoardMode && isRecurring ? (
             <>
@@ -1030,7 +1031,7 @@ export function TaskCard({
                     quickActions.onCompleteOccurrence?.(task);
                   }}
                 >
-                  <CheckCircle2 className="h-3.5 w-3.5" />
+                  <CheckCircle2 className={cn("h-3.5 w-3.5", ICON_TONE.emerald)} />
                 </Button>
               ) : null}
               {quickActions?.onSkipNextOccurrence ? (
@@ -1047,7 +1048,7 @@ export function TaskCard({
                     quickActions.onSkipNextOccurrence?.(task);
                   }}
                 >
-                  <SkipForward className="h-3.5 w-3.5" />
+                  <SkipForward className={cn("h-3.5 w-3.5", ICON_TONE.amber)} />
                 </Button>
               ) : null}
               {quickActions?.onPauseSeries ? (
@@ -1064,7 +1065,7 @@ export function TaskCard({
                     quickActions.onPauseSeries?.(task);
                   }}
                 >
-                  <Pause className="h-3.5 w-3.5" />
+                  <Pause className={cn("h-3.5 w-3.5", ICON_TONE.orange)} />
                 </Button>
               ) : null}
             </>
@@ -1082,7 +1083,7 @@ export function TaskCard({
               quickActions?.onEdit?.(task);
             }}
           >
-            <SquarePen className="h-3.5 w-3.5" />
+            <SquarePen className={cn("h-3.5 w-3.5", ICON_TONE.violet)} />
           </Button>
           {!!quickActions?.onChangeStatus && otherStatuses.length > 0 && (
             <DropdownMenu>
@@ -1097,7 +1098,7 @@ export function TaskCard({
                   onPointerDown={(e) => e.stopPropagation()}
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <ArrowRight className="h-3.5 w-3.5" />
+                  <ArrowRight className={cn("h-3.5 w-3.5", ICON_TONE.blue)} />
                 </Button>
               </DropdownMenuTrigger>
               <DropdownMenuContent
@@ -1120,7 +1121,7 @@ export function TaskCard({
                     onPointerDown={(e) => e.stopPropagation()}
                     className="text-xs"
                   >
-                    <ArrowRight className="mr-2 h-3.5 w-3.5" />
+                    <ArrowRight className={cn("mr-2 h-3.5 w-3.5", ICON_TONE.blue)} />
                     {s.name}
                   </DropdownMenuItem>
                 ))}
@@ -1148,7 +1149,7 @@ export function TaskCard({
                   aria-label="Assign task"
                   onClick={(e) => e.stopPropagation()}
                 >
-                  <UserPlus className="h-3.5 w-3.5" />
+                  <UserPlus className={cn("h-3.5 w-3.5", ICON_TONE.emerald)} />
                 </Button>
               }
             />
@@ -1189,7 +1190,7 @@ export function TaskCard({
                     }}
                     className="text-xs"
                   >
-                    <CheckCircle2 className="mr-2 h-3.5 w-3.5" />
+                    <CheckCircle2 className={cn("mr-2 h-3.5 w-3.5", ICON_TONE.emerald)} />
                     {canCompleteRecurringOccurrence
                       ? "Complete run"
                       : "Finish subtasks first"}
@@ -1202,7 +1203,7 @@ export function TaskCard({
                       }}
                       className="text-xs"
                     >
-                      <SkipForward className="mr-2 h-3.5 w-3.5" />
+                      <SkipForward className={cn("mr-2 h-3.5 w-3.5", ICON_TONE.amber)} />
                       Skip next run
                     </DropdownMenuItem>
                   ) : null}
@@ -1214,7 +1215,7 @@ export function TaskCard({
                       }}
                       className="text-xs"
                     >
-                      <SquarePen className="mr-2 h-3.5 w-3.5" />
+                      <SquarePen className={cn("mr-2 h-3.5 w-3.5", ICON_TONE.violet)} />
                       Edit run details
                     </DropdownMenuItem>
                   ) : null}
@@ -1229,7 +1230,7 @@ export function TaskCard({
                   }}
                   className="text-xs"
                 >
-                  <Calendar className="mr-2 h-3.5 w-3.5" />
+                  <Calendar className={cn("mr-2 h-3.5 w-3.5", ICON_TONE.blue)} />
                   Change due date
                 </DropdownMenuItem>
               ) : null}
@@ -1241,7 +1242,7 @@ export function TaskCard({
                   }}
                   className="text-xs text-destructive focus:text-destructive"
                 >
-                  <Trash2 className="mr-2 h-3.5 w-3.5" />
+                  <Trash2 className={cn("mr-2 h-3.5 w-3.5", ICON_TONE.rose)} />
                   {recurringBoardMode && isRecurring ? "Delete run" : "Delete task"}
                 </DropdownMenuItem>
               ) : null}
@@ -1277,7 +1278,7 @@ export function TaskCard({
                 quickActions.onCompleteOccurrence?.(task);
               }}
             >
-              <CheckCircle2 className="h-3.5 w-3.5" />
+              <CheckCircle2 className={cn("h-3.5 w-3.5", ICON_TONE.emerald)} />
               Done
             </Button>
           ) : null}
@@ -1294,7 +1295,7 @@ export function TaskCard({
                 quickActions.onSkipNextOccurrence?.(task);
               }}
             >
-              <SkipForward className="h-3.5 w-3.5" />
+              <SkipForward className={cn("h-3.5 w-3.5", ICON_TONE.amber)} />
               Skip next
             </Button>
           ) : null}
@@ -1311,7 +1312,7 @@ export function TaskCard({
                 quickActions.onSnoozeOccurrence?.(task);
               }}
             >
-              <AlarmClock className="h-3.5 w-3.5" />
+              <AlarmClock className={cn("h-3.5 w-3.5", ICON_TONE.violet)} />
               Snooze
             </Button>
           ) : null}
@@ -1326,7 +1327,7 @@ export function TaskCard({
               onTaskClick?.(task);
             }}
           >
-            <ArrowUpRight className="h-3.5 w-3.5" />
+            <ArrowUpRight className={cn("h-3.5 w-3.5", ICON_TONE.sky)} />
             Details
           </Button>
         </div>

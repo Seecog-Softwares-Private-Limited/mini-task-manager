@@ -4,6 +4,7 @@ import { useEffect } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import { cn } from "@/lib/utils";
+import { ICON_TILE, type IconTone } from "@/lib/icon-tones";
 import { Sparkles } from "lucide-react";
 import { SidebarIdentityPanel } from "@/components/dashboard/sidebar-identity-panel";
 import { SidebarHelpFooter } from "@/components/dashboard/sidebar-help-footer";
@@ -14,6 +15,7 @@ export interface SidebarNavItem {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  tone: IconTone;
   section?: NavSection;
 }
 
@@ -56,8 +58,8 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, visibleNav }: Si
         onClick={onCloseMobile}
         data-cy={item.href === "/dashboard/billing" ? "nav-billing" : item.href === "/dashboard/plans" ? "nav-plans" : undefined}
         className={cn(
-          "group relative flex items-center gap-2.5 rounded-lg py-2 text-[13px] transition-all duration-200 ease-out",
-          collapsed ? "justify-center px-2" : "pl-3 pr-3",
+          "group relative flex items-center gap-2.5 rounded-lg py-1 text-[13px] transition-all duration-200 ease-out",
+          collapsed ? "justify-center px-2" : "pl-2.5 pr-3",
           isActive
             ? "bg-sky-500/[0.11] font-semibold text-sky-800 dark:bg-sky-500/15 dark:text-sky-200"
             : "font-medium text-muted-foreground hover:bg-sky-500/[0.06] hover:text-foreground"
@@ -71,15 +73,15 @@ export function Sidebar({ collapsed, mobileOpen, onCloseMobile, visibleNav }: Si
             aria-hidden
           />
         )}
-        <Icon
+        <span
           className={cn(
-            "h-[18px] w-[18px] shrink-0 transition-all duration-200",
-            isActive
-              ? "text-sky-600 dark:text-sky-400"
-              : "text-muted-foreground/75 group-hover:text-foreground/90"
+            "flex h-7 w-7 shrink-0 items-center justify-center rounded-lg transition-transform duration-200 group-hover:scale-105",
+            ICON_TILE[item.tone]
           )}
           aria-hidden
-        />
+        >
+          <Icon className="h-4 w-4" />
+        </span>
         {!collapsed && <span className="truncate">{item.label}</span>}
       </Link>
     );

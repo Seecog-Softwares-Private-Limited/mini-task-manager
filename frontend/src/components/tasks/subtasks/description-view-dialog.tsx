@@ -16,6 +16,7 @@ import {
   taskDescriptionLooksLikeHtml,
 } from "@/lib/task-description-html";
 import { cn } from "@/lib/utils";
+import { ICON_TILE, ICON_TILE_BUTTON } from "@/lib/icon-tones";
 
 const CONTENT_CLASS = cn(
   "break-words text-[15px] leading-[1.75] text-foreground/90",
@@ -63,7 +64,7 @@ export function DescriptionViewDialog({ title, value }: DescriptionViewDialogPro
           type="button"
           variant="ghost"
           size="icon"
-          className="h-7 w-7 rounded-lg text-muted-foreground hover:bg-primary/10 hover:text-primary"
+          className={cn("h-7 w-7 rounded-lg", ICON_TILE.sky, ICON_TILE_BUTTON.sky)}
           disabled={isEmpty}
           aria-label="View full description"
           title="View full description"

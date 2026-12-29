@@ -19,6 +19,7 @@ import { DropdownScrollList } from "@/components/ui/dropdown-scroll-list";
 import { AssigneeBulkActions } from "@/components/tasks/assignee-bulk-actions";
 import { Check, ChevronDown, Loader2, Search, UserRound, UserRoundPlus } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ICON_TONE } from "@/lib/icon-tones";
 import type { OrgMember } from "@/types/api";
 import {
   areAllFilteredAssigneesSelected,
@@ -208,7 +209,7 @@ export function SubtaskAssigneeSelector({
                 </div>
               ) : (
                 <span className="flex h-6 w-6 shrink-0 items-center justify-center rounded-full border border-dashed border-muted-foreground/40 bg-muted/40">
-                  <UserRoundPlus className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                  <UserRoundPlus className={cn("h-3.5 w-3.5", ICON_TONE.emerald)} aria-hidden />
                 </span>
               )}
               <span className={cn("truncate", selected.length === 0 && "text-muted-foreground")}>
@@ -263,11 +264,11 @@ export function SubtaskAssigneeSelector({
               </div>
             ) : selectedIds.length > 0 ? (
               <span className="flex h-7 w-7 items-center justify-center rounded-full border border-border/40 bg-muted/40">
-                <UserRound className="h-3.5 w-3.5 text-muted-foreground" aria-hidden />
+                <UserRound className={cn("h-3.5 w-3.5", ICON_TONE.emerald)} aria-hidden />
               </span>
             ) : (
               <span className="flex h-7 w-7 items-center justify-center rounded-full border border-dashed border-foreground/35 bg-muted/50">
-                <UserRoundPlus className="h-3.5 w-3.5 text-foreground/75" aria-hidden />
+                <UserRoundPlus className={cn("h-3.5 w-3.5", ICON_TONE.emerald)} aria-hidden />
               </span>
             )}
           </Button>

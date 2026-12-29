@@ -12,6 +12,7 @@ import {
 import { CalendarDays, ChevronDown, Clock, X } from "lucide-react";
 import { isSubtaskOverdue } from "@/lib/subtask-due-date";
 import { cn } from "@/lib/utils";
+import { ICON_TONE } from "@/lib/icon-tones";
 
 /** Above create-task modal overlay (z-[100]). */
 const DROPDOWN_Z = "z-[110]";
@@ -126,7 +127,7 @@ export function SubtaskDueDatePicker({
           {variant === "panel" ? (
             <>
               <span className="flex min-w-0 flex-1 items-center gap-2.5">
-                <CalendarDays className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                <CalendarDays className={cn("h-4 w-4 shrink-0", ICON_TONE.blue)} aria-hidden />
                 <span className={cn("truncate", !value && "text-muted-foreground")}>{dateLabel}</span>
               </span>
               <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground" />

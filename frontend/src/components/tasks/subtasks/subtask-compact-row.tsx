@@ -16,6 +16,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { cn } from "@/lib/utils";
+import { ICON_TONE } from "@/lib/icon-tones";
 import {
   resolveSubtaskStatus,
   type SubtaskStatus,
@@ -266,7 +267,7 @@ export function SubtaskCompactRow({
                 onSelect={() => onNotesClick()}
                 className={cn(hasNote && "text-primary")}
               >
-                <MessageSquare className="mr-2 h-3.5 w-3.5" />
+                <MessageSquare className={cn("mr-2 h-3.5 w-3.5", ICON_TONE.sky)} />
                 {hasNote ? "Notes" : "Add note"}
               </DropdownMenuItem>
             ) : null}
@@ -274,7 +275,7 @@ export function SubtaskCompactRow({
             {onAssigneeChange ? (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger disabled={editDisabled} className="gap-2">
-                  <UserRound className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <UserRound className={cn("h-3.5 w-3.5 shrink-0", ICON_TONE.emerald)} />
                   <span className="flex-1 truncate">Assignees</span>
                   {resolvedAssigneeIds.length > 0 ? (
                     <span className="text-xs text-muted-foreground">
@@ -338,7 +339,7 @@ export function SubtaskCompactRow({
             {onDueDateChange ? (
               <DropdownMenuSub>
                 <DropdownMenuSubTrigger disabled={editDisabled} className="gap-2">
-                  <CalendarDays className="h-3.5 w-3.5 shrink-0 text-muted-foreground" />
+                  <CalendarDays className={cn("h-3.5 w-3.5 shrink-0", ICON_TONE.blue)} />
                   <span className="flex-1 truncate">
                     {formatDueDateLabel(dueDate, dueTime)}
                   </span>

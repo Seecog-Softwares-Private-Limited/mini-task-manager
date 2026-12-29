@@ -9,6 +9,7 @@ import { useProjectSelectionOptional } from "@/context/project-selection-context
 import { buildTasksPageHref } from "@/lib/tasks-page-href";
 import { TenantGuard } from "@/components/tenant-guard";
 import { Sidebar } from "@/components/dashboard/sidebar";
+import type { IconTone } from "@/lib/icon-tones";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { CommandPalette } from "@/components/command-palette";
 import { NotificationCenter } from "@/components/notifications/notification-center";
@@ -31,28 +32,29 @@ const nav: {
   href: string;
   label: string;
   icon: React.ComponentType<{ className?: string }>;
+  tone: IconTone;
   requiredRole?: AppRole;
   billingOnly?: boolean;
   adminOnly?: boolean;
   platformAdminOnly?: boolean;
   section?: "workspace" | "reporting" | "administration" | "billing";
 }[] = [
-  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, section: "workspace" },
-  { href: "/dashboard/workspaces", label: "Workspaces", icon: Building2, section: "workspace" },
-  { href: "/dashboard/projects", label: "Projects", icon: FolderKanban, section: "workspace" },
-  { href: "/dashboard/tasks", label: "Tasks", icon: ListTodo, section: "workspace" },
-  { href: "/dashboard/recurring-tasks", label: "Recurring Tasks", icon: Repeat, section: "workspace" },
-  { href: "/dashboard/epics", label: "Epics", icon: Flag, section: "workspace" },
-  { href: "/dashboard/sites", label: "Sites", icon: MapPin, section: "workspace" },
-  { href: "/dashboard/issues", label: "Issues", icon: AlertTriangle, section: "workspace" },
-  { href: "/dashboard/notifications", label: "Notifications", icon: Bell, section: "reporting" },
-  { href: "/dashboard/activity", label: "Activity", icon: Activity, section: "reporting" },
-  { href: "/dashboard/audit", label: "Audit Logs", icon: ClipboardList, adminOnly: true, section: "reporting" },
-  { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3, adminOnly: true, section: "reporting" },
-  { href: "/dashboard/settings", label: "Settings", icon: Settings, section: "administration" },
-  { href: "/dashboard/plans", label: "Plans & Pricing", icon: Sparkles, section: "billing" },
-  { href: "/dashboard/billing", label: "Billing", icon: CreditCard, section: "billing", billingOnly: true },
-  { href: "/super-admin", label: "Platform Admin", icon: Shield, platformAdminOnly: true, section: "administration" },
+  { href: "/dashboard", label: "Overview", icon: LayoutDashboard, tone: "blue", section: "workspace" },
+  { href: "/dashboard/workspaces", label: "Workspaces", icon: Building2, tone: "cyan", section: "workspace" },
+  { href: "/dashboard/projects", label: "Projects", icon: FolderKanban, tone: "indigo", section: "workspace" },
+  { href: "/dashboard/tasks", label: "Tasks", icon: ListTodo, tone: "sky", section: "workspace" },
+  { href: "/dashboard/recurring-tasks", label: "Recurring Tasks", icon: Repeat, tone: "violet", section: "workspace" },
+  { href: "/dashboard/epics", label: "Epics", icon: Flag, tone: "rose", section: "workspace" },
+  { href: "/dashboard/sites", label: "Sites", icon: MapPin, tone: "teal", section: "workspace" },
+  { href: "/dashboard/issues", label: "Issues", icon: AlertTriangle, tone: "orange", section: "workspace" },
+  { href: "/dashboard/notifications", label: "Notifications", icon: Bell, tone: "amber", section: "reporting" },
+  { href: "/dashboard/activity", label: "Activity", icon: Activity, tone: "emerald", section: "reporting" },
+  { href: "/dashboard/audit", label: "Audit Logs", icon: ClipboardList, tone: "indigo", adminOnly: true, section: "reporting" },
+  { href: "/dashboard/analytics", label: "Analytics", icon: BarChart3, tone: "fuchsia", adminOnly: true, section: "reporting" },
+  { href: "/dashboard/settings", label: "Settings", icon: Settings, tone: "slate", section: "administration" },
+  { href: "/dashboard/plans", label: "Plans & Pricing", icon: Sparkles, tone: "amber", section: "billing" },
+  { href: "/dashboard/billing", label: "Billing", icon: CreditCard, tone: "emerald", section: "billing", billingOnly: true },
+  { href: "/super-admin", label: "Platform Admin", icon: Shield, tone: "violet", platformAdminOnly: true, section: "administration" },
 ];
 
 export function DashboardShell({ children }: { children: React.ReactNode }) {
@@ -82,10 +84,11 @@ export function DashboardShell({ children }: { children: React.ReactNode }) {
       if (item.requiredRole) return hasRole(item.requiredRole);
       return true;
     })
-    .map(({ href, label, icon, section }) => ({
+    .map(({ href, label, icon, tone, section }) => ({
       href: href === "/dashboard/tasks" ? tasksHref : href,
       label,
       icon,
+      tone,
       section,
     }));
 

@@ -5,6 +5,8 @@ import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { ImagePlus, Mic, Paperclip, Upload } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Label } from "@/components/ui/label";
+import { ICON_TONE } from "@/lib/icon-tones";
+import { cn } from "@/lib/utils";
 import { useToast } from "@/components/ui/use-toast";
 import { parseApiError } from "@/services/api/client";
 import {
@@ -265,7 +267,7 @@ export function SubtaskAttachmentsSection({
     >
       <div className="flex items-center justify-between gap-2">
         <Label className="flex items-center gap-1.5 text-xs font-semibold uppercase tracking-wider text-muted-foreground">
-          <Paperclip className="h-3.5 w-3.5" />
+          <Paperclip className={cn("h-3.5 w-3.5", ICON_TONE.indigo)} />
           {sectionLabel}
         </Label>
         {showUploadActions ? (
@@ -288,7 +290,7 @@ export function SubtaskAttachmentsSection({
               disabled={disabled}
               onClick={() => fileInputRef.current?.click()}
             >
-              <Upload className="mr-1.5 h-3.5 w-3.5" />
+              <Upload className={cn("mr-1.5 h-3.5 w-3.5", ICON_TONE.emerald)} />
               Upload
             </Button>
             <Button
@@ -299,7 +301,7 @@ export function SubtaskAttachmentsSection({
               disabled={disabled}
               onClick={() => setVoiceOpen(true)}
             >
-              <Mic className="mr-1.5 h-3.5 w-3.5" />
+              <Mic className={cn("mr-1.5 h-3.5 w-3.5", ICON_TONE.rose)} />
               Voice
             </Button>
           </div>
@@ -336,7 +338,7 @@ export function SubtaskAttachmentsSection({
           disabled={disabled}
           onClick={() => setProofPickerOpen(true)}
         >
-          <ImagePlus className="h-4 w-4" />
+          <ImagePlus className={cn("h-4 w-4", ICON_TONE.emerald)} />
           Attach proof
         </Button>
       ) : cards.length === 0 && !(collapseEmpty && proofPickerOpen) ? (

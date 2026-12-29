@@ -9,6 +9,7 @@ import { useToast } from "@/components/ui/use-toast";
 import { editTextWithAi } from "@/services/api/ai.api";
 import { parseApiError } from "@/services/api/client";
 import { cn } from "@/lib/utils";
+import { ICON_TONE } from "@/lib/icon-tones";
 
 export interface AiEditFieldHandle {
   /** Runs a ready-made instruction, with the same progress, Undo and errors as a typed one. */
@@ -92,7 +93,7 @@ export const AiEditField = React.forwardRef<AiEditFieldHandle, AiEditFieldProps>
       <div className="flex items-center gap-2">
         <div className="relative min-w-0 flex-1">
           <Sparkles
-            className="pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2 text-primary"
+            className={cn("pointer-events-none absolute left-3 top-1/2 h-4 w-4 -translate-y-1/2", ICON_TONE.violet)}
             aria-hidden
           />
           <Input

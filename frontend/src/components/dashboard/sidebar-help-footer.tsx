@@ -2,6 +2,7 @@
 
 import { BookOpen, ArrowRight } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ICON_TONE } from "@/lib/icon-tones";
 
 export function SidebarHelpFooter({ collapsed }: { collapsed: boolean }) {
   if (collapsed) return null;
@@ -19,7 +20,7 @@ export function SidebarHelpFooter({ collapsed }: { collapsed: boolean }) {
       >
         <span className="flex min-w-0 items-center gap-2">
           <BookOpen
-            className="h-3.5 w-3.5 shrink-0 text-muted-foreground transition-colors duration-200 group-hover:text-sky-600 dark:group-hover:text-sky-400"
+            className={cn("h-3.5 w-3.5 shrink-0", ICON_TONE.blue)}
             aria-hidden
           />
           <span className="truncate text-[11px] font-medium text-foreground">

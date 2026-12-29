@@ -65,6 +65,7 @@ import { fetchEpics } from "@/services/api/epics.api";
 import { fetchAttachments } from "@/services/api/attachments.api";
 import { useToast } from "@/components/ui/use-toast";
 import { cn } from "@/lib/utils";
+import { ICON_TONE } from "@/lib/icon-tones";
 import { generateClientId } from "@/lib/generate-client-id";
 import { SUBTASK_TITLE_MAX_LENGTH, clampSubtaskTitle } from "@/lib/subtask-limits";
 
@@ -1668,7 +1669,7 @@ export function TaskDetailModal({
                     <div className="space-y-2">
                       <div id="task-checklist-add" className="flex gap-2 pb-3">
                         <div className="td-input-shell group flex min-h-11 flex-1 items-center gap-2 rounded-2xl px-3.5 transition-[border-color,box-shadow] duration-300 ease-out focus-within:border-primary/50 focus-within:shadow-[0_0_0_4px_hsl(var(--primary)/0.12),0_6px_20px_-8px_hsl(var(--primary)/0.35)]">
-                          <Plus className="h-4 w-4 shrink-0 text-muted-foreground/50 transition-colors duration-300 group-focus-within:text-primary/70" aria-hidden />
+                          <Plus className={cn("h-4 w-4 shrink-0", ICON_TONE.violet)} aria-hidden />
                           <Input
                             placeholder="Add an item…"
                             aria-label="Add checklist item"
@@ -2099,7 +2100,7 @@ export function TaskDetailModal({
                       ) : (
                         <>
                           <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted ring-2 ring-background">
-                            <User className="h-4 w-4 text-muted-foreground" />
+                            <User className={cn("h-4 w-4", ICON_TONE.emerald)} />
                           </div>
                           <span className="min-w-0 flex-1 truncate font-medium text-muted-foreground">Unknown</span>
                         </>
@@ -2125,7 +2126,7 @@ export function TaskDetailModal({
                           {resolvedAssignees.length === 0 ? (
                             <>
                               <div className="flex h-10 w-10 shrink-0 items-center justify-center rounded-full bg-muted ring-2 ring-background">
-                                <User className="h-4 w-4 text-muted-foreground" />
+                                <User className={cn("h-4 w-4", ICON_TONE.emerald)} />
                               </div>
                               <span className="min-w-0 flex-1 truncate font-medium text-muted-foreground">Unassigned</span>
                               <ChevronDown className="h-4 w-4 shrink-0 text-muted-foreground/60" />
@@ -2302,7 +2303,7 @@ export function TaskDetailModal({
                                 : "border-[#E5E7EB] bg-white dark:border-border dark:bg-white/[0.06]"
                             )}
                           >
-                            <Calendar className="h-4 w-4 shrink-0 text-muted-foreground" aria-hidden />
+                            <Calendar className={cn("h-4 w-4 shrink-0", ICON_TONE.blue)} aria-hidden />
                             <span className="min-w-0 flex-1 truncate text-sm font-medium text-foreground">
                               {task.dueDate
                                 ? [
@@ -2616,7 +2617,7 @@ export function TaskDetailModal({
                     <span className={tdSidebarHeading}>Planning</span>
                     <div className="space-y-2">
                       <Label className="flex items-center gap-1.5 text-xs font-medium text-muted-foreground/80">
-                        <Hash className="h-3.5 w-3.5 opacity-60" aria-hidden /> Story points
+                        <Hash className={cn("h-3.5 w-3.5", ICON_TONE.indigo)} aria-hidden /> Story points
                       </Label>
                     {isEditingStoryPoints ? (
                       <Input
@@ -2704,7 +2705,7 @@ export function TaskDetailModal({
                             disabled={!canEditAll || updateMutation.isPending}
                             className="h-8 gap-1.5 rounded-full border-dashed text-xs"
                           >
-                            <Plus className="h-3.5 w-3.5" /> Add tag
+                            <Plus className={cn("h-3.5 w-3.5", ICON_TONE.violet)} /> Add tag
                           </Button>
                         </DropdownMenuTrigger>
                         <DropdownMenuContent

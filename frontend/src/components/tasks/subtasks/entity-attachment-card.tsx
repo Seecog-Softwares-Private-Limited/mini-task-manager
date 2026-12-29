@@ -4,6 +4,7 @@ import * as React from "react";
 import { Download, Eye, Loader2, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { cn } from "@/lib/utils";
+import { ICON_TONE } from "@/lib/icon-tones";
 import {
   formatFileSize,
   formatAttachmentDisplayName,
@@ -60,7 +61,7 @@ export function EntityAttachmentCard({
             className="h-full w-full object-cover"
           />
         ) : (
-          <Icon className="h-5 w-5 text-muted-foreground" aria-label={label} />
+          <Icon className={cn("h-5 w-5", ICON_TONE.indigo)} aria-label={label} />
         )}
       </div>
       <div className="min-w-0 flex-1">
@@ -102,7 +103,7 @@ export function EntityAttachmentCard({
             }
             aria-label="Preview"
           >
-            <Eye className="h-3.5 w-3.5" />
+            <Eye className={cn("h-3.5 w-3.5", ICON_TONE.sky)} />
           </Button>
         ) : null}
         {onDownload ? (
@@ -115,7 +116,7 @@ export function EntityAttachmentCard({
             onClick={() => onDownload(item)}
             aria-label="Download"
           >
-            <Download className="h-3.5 w-3.5" />
+            <Download className={cn("h-3.5 w-3.5", ICON_TONE.emerald)} />
           </Button>
         ) : null}
         {onDelete ? (
@@ -128,7 +129,7 @@ export function EntityAttachmentCard({
             onClick={() => onDelete(item)}
             aria-label="Delete"
           >
-            <Trash2 className="h-3.5 w-3.5" />
+            <Trash2 className={cn("h-3.5 w-3.5", ICON_TONE.rose)} />
           </Button>
         ) : null}
       </div>
