@@ -1,7 +1,5 @@
 import {
   BadRequestException,
-  HttpException,
-  HttpStatus,
   Inject,
   Injectable,
   Logger,
@@ -13,6 +11,7 @@ import { Configuration } from '../../config/configuration';
 import { TasksService } from '../tasks/tasks.service';
 import { SuggestSubtasksRequestDto } from './dto/suggest-subtasks-request.dto';
 import { toSuggestionResponse, SubtaskSuggestionsResponseDto } from './dto/subtask-suggestions-response.dto';
+import { HourlyLimiter } from './hourly-limiter';
 import { buildSuggestSubtasksPrompt } from './prompts/suggest-subtasks.prompt';
 import {
   AI_COMPLETION_PROVIDER,
@@ -28,7 +27,6 @@ import {
 } from './subtask-suggestion.util';
 
 const USER_HOURLY_LIMIT = 30;
-const HOUR_MS = 60 * 60 * 1000;
 
 interface SuggestionContext {
   title: string;
@@ -39,7 +37,10 @@ interface SuggestionContext {
 @Injectable()
 export class SubtaskSuggestionsService {
   private readonly logger = new Logger(SubtaskSuggestionsService.name);
-  private readonly recentCalls = new Map<string, number[]>();
+  private readonly limiter = new HourlyLimiter(
+    USER_HOURLY_LIMIT,
+    'Subtask suggestions are temporarily limited. Try again later.',
+  );
 
   constructor(
     private readonly config: ConfigService<Configuration>,
@@ -54,7 +55,7 @@ export class SubtaskSuggestionsService {
     dto: SuggestSubtasksRequestDto,
   ): Promise<SubtaskSuggestionsResponseDto> {
     this.assertConfigured();
-    this.consumeRateLimit(`${organizationId}:${userId}`);
+    this.limiter.consume(`${organizationId}:${userId}`);
 
     const hasTask = typeof dto.taskId === 'string' && dto.taskId.length > 0;
     const hasDraft = dto.draft != null;
@@ -160,19 +161,5 @@ export class SubtaskSuggestionsService {
 
   private maxSuggestions(): number {
     return resolveMaxSubtaskSuggestions(this.config.get('ai', { infer: true })?.maxSuggestions);
-  }
-
-  private consumeRateLimit(key: string): void {
-    const now = Date.now();
-    const recent = (this.recentCalls.get(key) ?? []).filter((at) => now - at < HOUR_MS);
-    if (recent.length >= USER_HOURLY_LIMIT) {
-      this.recentCalls.set(key, recent);
-      throw new HttpException(
-        'Subtask suggestions are temporarily limited. Try again later.',
-        HttpStatus.TOO_MANY_REQUESTS,
-      );
-    }
-    recent.push(now);
-    this.recentCalls.set(key, recent);
   }
 }

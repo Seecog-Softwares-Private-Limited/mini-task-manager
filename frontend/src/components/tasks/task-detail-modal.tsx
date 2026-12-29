@@ -79,6 +79,7 @@ import { SubtaskCompactRow } from "@/components/tasks/subtasks/subtask-compact-r
 import { ChecklistFontSettingsButton } from "@/components/tasks/checklist-font-settings-sheet";
 import { useChecklistFontPreference } from "@/hooks/use-checklist-font-preference";
 import { getChecklistFontStyle } from "@/lib/checklist-fonts";
+import { defaultSubtaskDue } from "@/lib/subtask-default-due";
 import { SubtaskSuggestionsPanel } from "@/components/tasks/subtasks/subtask-suggestions-panel";
 import { TaskTimeTracking } from "@/components/tasks/task-time-tracking";
 import { AssigneeBulkActions } from "@/components/tasks/assignee-bulk-actions";
@@ -1074,7 +1075,7 @@ export function TaskDetailModal({
           completed: false,
           status: "TODO",
           priority: "MEDIUM",
-          dueDate: undefined,
+          ...defaultSubtaskDue(task?.recurringTemplateId ? task.dueDate : null),
         },
         ...checklist,
       ]);
@@ -1087,7 +1088,7 @@ export function TaskDetailModal({
         });
       });
     },
-    [checklist, updateSubtasksMutation]
+    [checklist, task?.dueDate, task?.recurringTemplateId, updateSubtasksMutation]
   );
 
   const handleFieldChange = (field: keyof Task, value: unknown) => {

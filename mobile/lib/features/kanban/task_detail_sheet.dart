@@ -10,7 +10,9 @@ import '../../core/api/api_exception.dart';
 import '../../core/constants/epic_colors.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/utils/client_id.dart';
+import '../../core/utils/subtask_default_due.dart';
 import '../../core/utils/html_plain_text.dart';
+import '../../core/utils/recurrence_display.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../data/models/subtask_completion_record.dart';
 import '../../data/models/epic.dart';
@@ -753,6 +755,9 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
 
     final previous = List<TaskSubtask>.from(_subtasks);
     final nowIso = DateTime.now().toUtc().toIso8601String();
+    final due = defaultSubtaskDue(
+      runDueDate: isRecurringTask(_task) ? _task.dueDate : null,
+    );
     final updated = [
       TaskSubtask(
         id: generateClientId(),
@@ -760,6 +765,8 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
         completed: false,
         status: 'TODO',
         priority: 'MEDIUM',
+        dueDate: due.dueDate,
+        dueTime: due.dueTime,
         requireLocation: _task.requireLocation,
         createdAt: nowIso,
         updatedAt: nowIso,

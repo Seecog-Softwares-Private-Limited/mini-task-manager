@@ -35,3 +35,13 @@ export async function suggestSubtasks(
       .map((title) => ({ title })),
   };
 }
+
+/** Returns the rewritten text. Nothing is saved on the server. */
+export async function editTextWithAi(body: {
+  text: string;
+  format: "html" | "plain";
+  instruction: string;
+}): Promise<string> {
+  const { data } = await apiClient.post<{ text: string }>("/ai/edit-text", body);
+  return data.text;
+}

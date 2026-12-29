@@ -122,6 +122,11 @@ export const configuration = () => {
       10,
     ),
   },
+  /** Claude, used for AI edits of descriptions. */
+  anthropic: {
+    apiKey: (process.env.ANTHROPIC_API_KEY || '').trim(),
+    model: (process.env.ANTHROPIC_MODEL || 'claude-opus-5-6').trim(),
+  },
   };
 };
 

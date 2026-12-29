@@ -1065,6 +1065,7 @@ export function CreateTaskModal({
                 errors={errors}
                 disabled={isSubmitting}
                 hideAiSuggestions
+                isRecurring={Boolean(watchedRecurrence?.repeat && watchedRecurrence.repeat !== "NONE")}
                 pendingAttachmentsBySubtask={pendingSubtaskAttachments}
                 onPendingAttachmentsChange={(subtaskKey, items) =>
                   setPendingSubtaskAttachments((prev) => ({ ...prev, [subtaskKey]: items }))

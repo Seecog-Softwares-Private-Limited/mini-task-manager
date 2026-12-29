@@ -7,6 +7,7 @@ import '../../core/platform/clipboard_image.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../core/utils/client_id.dart';
+import '../../core/utils/subtask_default_due.dart';
 import '../../data/models/pending_attachment.dart';
 import '../../data/models/workflow.dart';
 import '../../data/repositories/tasks_repository.dart';
@@ -156,6 +157,7 @@ class _CreateTaskSheetState extends ConsumerState<CreateTaskSheet> {
       return;
     }
 
+    final subtaskDue = defaultSubtaskDue();
     final subtaskInputs = <CreateTaskSubtaskInput>[];
     for (final draft in _subtasks) {
       final subtaskTitle = draft.titleController.text.trim();
@@ -166,6 +168,8 @@ class _CreateTaskSheetState extends ConsumerState<CreateTaskSheet> {
           title: subtaskTitle,
           description: draft.descriptionController.text,
           priority: draft.priority,
+          dueDate: subtaskDue.dueDate,
+          dueTime: subtaskDue.dueTime,
           // Inherit task-level setting when creating; refine per-subtask after create.
           requireLocation: _requireLocation,
         ),

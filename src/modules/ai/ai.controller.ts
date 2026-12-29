@@ -10,6 +10,8 @@ import { SubtaskSuggestionsService } from './subtask-suggestions.service';
 import { AddSubtasksByTitleRequestDto } from './dto/add-subtasks-by-title-request.dto';
 import { AddSubtasksByTitleResponseDto } from './dto/add-subtasks-by-title-response.dto';
 import { AddSubtasksByTitleService } from './add-subtasks-by-title.service';
+import { EditTextRequestDto, EditTextResponseDto } from './dto/edit-text-request.dto';
+import { EditTextService } from './edit-text.service';
 
 @Controller('ai')
 @SkipThrottle({ auth: true })
@@ -18,6 +20,7 @@ export class AiController {
   constructor(
     private readonly subtaskSuggestions: SubtaskSuggestionsService,
     private readonly addSubtasksByTitle: AddSubtasksByTitleService,
+    private readonly editText: EditTextService,
   ) {}
 
   @Post('subtask-suggestions')
@@ -27,6 +30,16 @@ export class AiController {
     @Body() dto: SuggestSubtasksRequestDto,
   ): Promise<SubtaskSuggestionsResponseDto> {
     return this.subtaskSuggestions.suggest(tenantId, userId, dto);
+  }
+
+  /** Applies a free-text instruction (format, calculate, rewrite) to a description. Saves nothing. */
+  @Post('edit-text')
+  edit(
+    @TenantId() tenantId: string,
+    @CurrentUserId() userId: string,
+    @Body() dto: EditTextRequestDto,
+  ): Promise<EditTextResponseDto> {
+    return this.editText.edit(tenantId, userId, dto);
   }
 
   /**

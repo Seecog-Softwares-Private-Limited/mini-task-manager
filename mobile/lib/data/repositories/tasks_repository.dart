@@ -581,6 +581,8 @@ class CreateTaskSubtaskInput {
     required this.title,
     this.description = '',
     this.priority = 'MEDIUM',
+    this.dueDate,
+    this.dueTime,
     this.requireLocation = false,
   });
 
@@ -588,6 +590,8 @@ class CreateTaskSubtaskInput {
   final String title;
   final String description;
   final String priority;
+  final String? dueDate;
+  final String? dueTime;
   final bool requireLocation;
 
   Map<String, dynamic> toJson() {
@@ -598,6 +602,8 @@ class CreateTaskSubtaskInput {
       'completed': false,
       'status': 'TODO',
       'priority': priority.toUpperCase(),
+      if (dueDate != null) 'dueDate': dueDate,
+      if (dueTime != null) 'dueTime': dueTime,
       if (requireLocation) 'requireLocation': true,
     };
   }

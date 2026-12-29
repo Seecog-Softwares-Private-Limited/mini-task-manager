@@ -17,6 +17,7 @@ import '../auth/session_controller.dart';
 import 'attachment_preview.dart';
 import 'attachment_picker_section.dart';
 import 'kanban_providers.dart';
+import 'ai_edit_field.dart';
 import 'assignee_picker_sheet.dart';
 
 import 'subtask_completion_sheet.dart';
@@ -129,6 +130,9 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
 
   /// Daily-run: expand Camera/Gallery/File/Voice only after "Attach proof".
   bool _proofPickerOpen = false;
+
+  /// An AI edit of the description is in progress.
+  bool _aiBusy = false;
 
   @override
   void initState() {
@@ -453,7 +457,7 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
   }
 
   void _handleReset() {
-    if (widget.saving) return;
+    if (widget.saving || _aiBusy) return;
     setState(() {
       _titleController.text = widget.subtask.title;
       _descriptionController.text = widget.subtask.description ?? '';
@@ -478,6 +482,8 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
   }
 
   Future<void> _handleStatusChange(String value) async {
+    // Marking done saves the description, so wait for the AI edit to finish.
+    if (_aiBusy) return;
     if (value == 'DONE' && _status != 'DONE') {
       if (!widget.canComplete) {
         _showNotAssigned();
@@ -539,7 +545,11 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
     if (title.isEmpty || title.length > subtaskTitleMaxLength) return;
     if (!_dueDateTimeValid) return;
 
-    if (!widget.templateMode && _dueDate != null) {
+    // Only a newly picked date must fit the task's range. Otherwise a subtask
+    // could not be edited once its due date has passed.
+    if (!widget.templateMode &&
+        _dueDate != null &&
+        _dueDate != widget.subtask.dueDate) {
       final subDay = _parseDueDate(_dueDate);
       final bounds = _subtaskDueBounds();
       if (subDay != null && bounds != null) {
@@ -1098,7 +1108,7 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
               TextField(
                 controller: _descriptionController,
                 focusNode: _descriptionFocus,
-                enabled: !widget.saving,
+                enabled: !widget.saving && !_aiBusy,
                 minLines: 2,
                 maxLines: 5,
                 scrollPadding: EdgeInsets.zero,
@@ -1111,6 +1121,14 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
                     borderRadius: BorderRadius.circular(12),
                   ),
                 ),
+              ),
+              const SizedBox(height: AppSpacing.sm),
+              AiEditField(
+                key: ValueKey('ai-edit-${widget.subtask.id}'),
+                target: _descriptionController,
+                organizationId: widget.organizationId,
+                enabled: !widget.saving,
+                onBusyChanged: (busy) => setState(() => _aiBusy = busy),
               ),
             ],
           ),
@@ -1255,7 +1273,7 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
                       child: _SubtaskDropdown<String>(
                         label: 'Status',
                         value: _status,
-                        enabled: !widget.saving &&
+                        enabled: !widget.saving && !_aiBusy &&
                             (widget.canComplete || _status == 'DONE'),
                         items: _subtaskStatuses
                             .map(
@@ -1579,7 +1597,9 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
               ),
             const SizedBox(width: AppSpacing.sm),
             OutlinedButton(
-              onPressed: widget.saving || !_isDirty ? null : _handleReset,
+              onPressed: widget.saving || _aiBusy || !_isDirty
+                  ? null
+                  : _handleReset,
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,
@@ -1595,6 +1615,7 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
                 expand: true,
                 loading: widget.saving,
                 onPressed: widget.saving ||
+                        _aiBusy ||
                         _titleController.text.trim().isEmpty ||
                         _titleController.text.length > subtaskTitleMaxLength ||
                         !_dueDateTimeValid

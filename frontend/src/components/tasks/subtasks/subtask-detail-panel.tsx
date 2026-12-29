@@ -11,6 +11,7 @@ import {
   DropdownMenuItem,
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
+import { AiEditField } from "@/components/tasks/subtasks/ai-edit-field";
 import { SubtaskAssigneeSelector } from "@/components/tasks/subtask-assignee-selector";
 import { SubtaskDueDatePicker } from "@/components/tasks/subtask-due-date-picker";
 import { SubtaskStatusSelector } from "@/components/tasks/subtask-status-selector";
@@ -195,6 +196,7 @@ export function SubtaskDetailPanel({
   const { user } = useAuth();
   const queryClient = useQueryClient();
   const [draft, setDraft] = React.useState(initialDraft);
+  const [aiBusy, setAiBusy] = React.useState(false);
   const [discardConfirmOpen, setDiscardConfirmOpen] = React.useState(false);
   const baselineRef = React.useRef(initialDraft);
   const titleRef = React.useRef<HTMLTextAreaElement>(null);
@@ -467,8 +469,18 @@ export function SubtaskDetailPanel({
           value={draft.description ?? ""}
           onChange={(html) => update("description", html)}
           onPaste={handleDescriptionPaste}
-          disabled={fieldsDisabled}
+          disabled={fieldsDisabled || aiBusy}
         />
+        {!readOnly ? (
+          <AiEditField
+            key={draft.id}
+            value={draft.description ?? ""}
+            onChange={(html) => update("description", html)}
+            onBusyChange={setAiBusy}
+            disabled={fieldsDisabled || saving}
+            className={PANEL_TEXTAREA_SHELL}
+          />
+        ) : null}
       </div>
 
       {onOpenNotes && taskId ? (
@@ -708,6 +720,7 @@ export function SubtaskDetailPanel({
               disabled={
                 disabled ||
                 saving ||
+                aiBusy ||
                 !draft.title.trim() ||
                 draft.title.length > SUBTASK_TITLE_MAX_LENGTH ||
                 (!dailyRunMode && (!draft.dueDate || !draft.dueTime))

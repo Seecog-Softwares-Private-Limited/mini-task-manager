@@ -26,6 +26,7 @@ import { Check, Pencil, Plus, Trash2 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { generateClientId } from "@/lib/generate-client-id";
 import { clampSubtaskTitle } from "@/lib/subtask-limits";
+import { defaultSubtaskDue } from "@/lib/subtask-default-due";
 import {
   resolveSubtaskStatus,
   subtaskWithCompleted,
@@ -82,6 +83,8 @@ interface SubtasksEditorProps {
   taskTitle?: string;
   taskDescription?: string;
   hideAiSuggestions?: boolean;
+  /** Each repeat gets its own dates, so new subtasks start without a due date. */
+  isRecurring?: boolean;
 }
 
 export function SubtasksEditor({
@@ -100,6 +103,7 @@ export function SubtasksEditor({
   taskTitle = "",
   taskDescription = "",
   hideAiSuggestions = true,
+  isRecurring = false,
 }: SubtasksEditorProps) {
   const { orgId } = useTenant();
   const { toast } = useToast();
@@ -216,8 +220,9 @@ export function SubtasksEditor({
     setDraftTitle("");
     setDraftDescription("");
     setDraftAssigneeIds([]);
-    setDraftDueDate(undefined);
-    setDraftDueTime(undefined);
+    const due = isRecurring ? undefined : defaultSubtaskDue();
+    setDraftDueDate(due?.dueDate);
+    setDraftDueTime(due?.dueTime);
     setDraftPriority("MEDIUM");
     setDraftRequireLocation(false);
     setComposerOpen(true);

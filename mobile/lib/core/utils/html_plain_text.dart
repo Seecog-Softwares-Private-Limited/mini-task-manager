@@ -1,3 +1,14 @@
+final _knownHtmlTag = RegExp(
+  r'</?(?:p|br|div|span|ul|ol|li|strong|b|em|i|u|s|strike|del|a|h[1-6]|'
+  r'blockquote|pre|code|img|hr|sub|sup|table|thead|tbody|tr|td|th)'
+  r'(?:\s+[a-z-]+\s*=[^>]*|\s*/?)>',
+  caseSensitive: false,
+);
+
+/// True when [text] has real HTML tags. Text such as `<john@example.com>` or
+/// `a <b and c> d` does not count.
+bool containsHtmlTags(String text) => _knownHtmlTag.hasMatch(text);
+
 /// Strip HTML tags and entities for list previews and plain-text display.
 String stripHtmlToPlainText(String? html) {
   if (html == null || html.isEmpty) return '';

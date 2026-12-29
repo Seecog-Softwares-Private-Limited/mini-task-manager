@@ -12,6 +12,7 @@ import {
   AiCompletionProvider,
   AiProviderUnavailableError,
 } from './providers/ai-completion.provider';
+import { EditTextService } from './edit-text.service';
 import { GroqCompletionProvider } from './providers/groq-completion.provider';
 
 @Module({
@@ -41,6 +42,7 @@ import { GroqCompletionProvider } from './providers/groq-completion.provider';
     },
     SubtaskSuggestionsService,
     AddSubtasksByTitleService,
+    EditTextService,
   ],
 })
 export class AiModule {}

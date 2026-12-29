@@ -3,6 +3,7 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/api/api_exception.dart';
+import '../../core/utils/html_plain_text.dart';
 
 class AiRepository {
   AiRepository({required ApiClient apiClient}) : _api = apiClient;
@@ -92,6 +93,37 @@ class AiRepository {
         titles.add(trimmed.length > 200 ? trimmed.substring(0, 200) : trimmed);
       }
       return titles;
+    } on DioException catch (error) {
+      throw ApiException.fromDio(error);
+    }
+  }
+
+  /// Applies [instruction] to [text] and returns the full updated text.
+  /// Descriptions written on web are HTML, so those keep their formatting.
+  Future<String> editText({
+    required String organizationId,
+    required String text,
+    required String instruction,
+  }) async {
+    try {
+      final response = await _api.dio.post<Map<String, dynamic>>(
+        '/ai/edit-text',
+        data: {
+          'text': text,
+          'format': containsHtmlTags(text) ? 'html' : 'plain',
+          'instruction': instruction,
+        },
+        options: _api.withOrgHeader(
+          organizationId,
+          // Backend AI timeout is 40s; allow a little headroom.
+          base: Options(receiveTimeout: const Duration(seconds: 50)),
+        ),
+      );
+      final edited = response.data?['text'];
+      if (edited is! String) {
+        throw const ApiException(message: 'AI edit failed. Please try again.');
+      }
+      return edited;
     } on DioException catch (error) {
       throw ApiException.fromDio(error);
     }

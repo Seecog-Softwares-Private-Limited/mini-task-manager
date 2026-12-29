@@ -136,6 +136,7 @@ export default function ProjectOverviewPage() {
             completed: s.completed,
             assigneeId: s.assigneeId || undefined,
             dueDate: s.dueDate || undefined,
+            dueTime: s.dueDate ? s.dueTime || undefined : undefined,
             status: s.status ?? (s.completed ? "DONE" : "TODO"),
             priority: s.priority || undefined,
             requireLocation:
