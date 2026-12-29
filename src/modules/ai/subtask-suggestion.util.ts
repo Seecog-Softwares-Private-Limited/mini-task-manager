@@ -1,7 +1,8 @@
 import { UnprocessableEntityException } from '@nestjs/common';
 import { DEFAULT_AI_SUBTASK_MAX_SUGGESTIONS } from '../../config/configuration';
 
-const DESCRIPTION_LIMIT = 4000;
+/** The longest description a task can be suggested from; see SuggestSubtasksDraftDto. */
+const DESCRIPTION_LIMIT = 10000;
 const EXISTING_TITLE_LIMIT = 100;
 export const SUBTASK_TITLE_MAX_LENGTH = 200;
 

@@ -46,9 +46,10 @@ export const ICON_TILE: Record<IconTone, string> = {
 };
 
 /** Extra classes when the tile is a button. */
-export const ICON_TILE_BUTTON: Record<"violet" | "sky" | "emerald" | "rose", string> = {
+export const ICON_TILE_BUTTON: Record<"violet" | "sky" | "emerald" | "amber" | "rose", string> = {
   violet: "hover:from-violet-500/30 hover:to-violet-500/15 hover:text-violet-700 dark:hover:text-violet-300",
   sky: "hover:from-sky-500/30 hover:to-sky-500/15 hover:text-sky-700 dark:hover:text-sky-300",
   emerald: "hover:from-emerald-500/30 hover:to-emerald-500/15 hover:text-emerald-700 dark:hover:text-emerald-300",
+  amber: "hover:from-amber-500/30 hover:to-amber-500/15 hover:text-amber-700 dark:hover:text-amber-300",
   rose: "hover:from-rose-500/30 hover:to-rose-500/15 hover:text-rose-700 dark:hover:text-rose-300",
 };

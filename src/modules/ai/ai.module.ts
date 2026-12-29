@@ -13,6 +13,7 @@ import {
   AiProviderUnavailableError,
 } from './providers/ai-completion.provider';
 import { EditTextService } from './edit-text.service';
+import { ClaudeCompletionProvider } from './providers/claude-completion.provider';
 import { GroqCompletionProvider } from './providers/groq-completion.provider';
 
 @Module({
@@ -23,22 +24,25 @@ import { GroqCompletionProvider } from './providers/groq-completion.provider';
   ],
   controllers: [AiController],
   providers: [
+    ClaudeCompletionProvider,
     GroqCompletionProvider,
     {
       provide: AI_COMPLETION_PROVIDER,
       useFactory: (
         config: ConfigService<Configuration>,
         groq: GroqCompletionProvider,
+        claude: ClaudeCompletionProvider,
       ): AiCompletionProvider => {
         const provider = config.get('ai', { infer: true })?.provider;
         if (provider === 'groq') return groq;
+        if (provider === 'claude') return claude;
         return {
           completeJson: async () => {
             throw new AiProviderUnavailableError();
           },
         };
       },
-      inject: [ConfigService, GroqCompletionProvider],
+      inject: [ConfigService, GroqCompletionProvider, ClaudeCompletionProvider],
     },
     SubtaskSuggestionsService,
     AddSubtasksByTitleService,

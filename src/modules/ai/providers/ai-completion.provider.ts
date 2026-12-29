@@ -1,6 +1,8 @@
 export interface AiCompletionRequest {
   system: string;
   user: string;
+  /** JSON schema of the reply, for providers that can enforce one. */
+  schema?: Record<string, unknown>;
 }
 
 /** Provider-agnostic JSON completion. Implementations must not log prompt text. */

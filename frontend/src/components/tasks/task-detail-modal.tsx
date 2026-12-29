@@ -84,7 +84,7 @@ import { ChecklistFontSettingsButton } from "@/components/tasks/checklist-font-s
 import { useChecklistFontPreference } from "@/hooks/use-checklist-font-preference";
 import { getChecklistFontStyle } from "@/lib/checklist-fonts";
 import { defaultSubtaskDue } from "@/lib/subtask-default-due";
-import { SubtaskSuggestionsPanel } from "@/components/tasks/subtasks/subtask-suggestions-panel";
+import { SubtaskSuggestionsSheet } from "@/components/tasks/subtasks/subtask-suggestions-sheet";
 import { TaskTimeTracking } from "@/components/tasks/task-time-tracking";
 import { AssigneeBulkActions } from "@/components/tasks/assignee-bulk-actions";
 import {
@@ -1072,11 +1072,17 @@ export function TaskDetailModal({
           title,
           completed: false,
           status: "TODO",
+          priority: "MEDIUM",
+          ...defaultSubtaskDue(task?.recurringTemplateId ? task.dueDate : null),
         }));
       if (!additions.length) return;
-      await updateSubtasksMutation.mutateAsync([...checklist, ...additions]);
+      await updateSubtasksMutation.mutateAsync([...additions, ...checklist]);
+      toast({
+        title: additions.length === 1 ? "1 subtask added" : `${additions.length} subtasks added`,
+        variant: "success",
+      });
     },
-    [checklist, updateSubtasksMutation]
+    [checklist, task?.dueDate, task?.recurringTemplateId, toast, updateSubtasksMutation]
   );
 
   const appendSubtask = React.useCallback(
@@ -1719,7 +1725,7 @@ export function TaskDetailModal({
                         </div>
                       </div>
                       <div className="flex items-center gap-3.5">
-                        <div className="flex w-full flex-col gap-2 sm:max-w-[220px] sm:flex-none">
+                        <div className="flex min-w-0 flex-1 flex-col gap-2 sm:w-32 sm:flex-none">
                           <div className="flex items-center justify-between text-xs font-medium text-muted-foreground">
                             <span>
                               {checklistStats.completed}/{checklistStats.total} done
@@ -1734,10 +1740,27 @@ export function TaskDetailModal({
                           </div>
                         </div>
                         <div className="h-8 w-px shrink-0 bg-border/60" aria-hidden />
+                        <div className="flex shrink-0 items-center gap-2">
+                        {canEditSubtasks ? (
+                          <SubtaskSuggestionsSheet
+                            key={task.id}
+                            taskTitle={task.title}
+                            taskDescription={currentDescription}
+                            existingTitles={checklist.map((item) => item.title)}
+                            disabled={updateSubtasksMutation.isPending}
+                            note={
+                              task.recurringTemplateId
+                                ? "Added subtasks apply to this run only, not the recurring series."
+                                : undefined
+                            }
+                            onAdd={acceptSuggestedSubtasks}
+                          />
+                        ) : null}
                         <ChecklistFontSettingsButton
                           open={isChecklistFontSheetOpen}
                           onOpenChange={setIsChecklistFontSheetOpen}
                         />
+                        </div>
                       </div>
                     </div>
                     <div className="space-y-2">
@@ -1770,25 +1793,6 @@ export function TaskDetailModal({
                           Add
                         </Button>
                       </div>
-                      {/* AI suggestions UI hidden for now.
-                      {canEditSubtasks && taskId ? (
-                        <SubtaskSuggestionsPanel
-                          key={taskId}
-                          request={{ taskId }}
-                          existingTitles={checklist.map((item) => item.title)}
-                          purposeInput
-                          taskDescription={task?.description ?? ""}
-                          disabled={updateSubtasksMutation.isPending || false}
-                          note={
-                            task?.recurringTemplateId
-                              ? "Added steps apply to this run only, not the recurring template."
-                              : undefined
-                          }
-                          onAccept={acceptSuggestedSubtasks}
-                          reportAcceptErrors={false}
-                        />
-                      ) : null}
-                      */}
                       {checklist.map((item) => {
                         const expanded = expandedSubtaskId === item.id;
                         return (

@@ -12,7 +12,7 @@ import { TasksService } from '../tasks/tasks.service';
 import { SuggestSubtasksRequestDto } from './dto/suggest-subtasks-request.dto';
 import { toSuggestionResponse, SubtaskSuggestionsResponseDto } from './dto/subtask-suggestions-response.dto';
 import { HourlyLimiter } from './hourly-limiter';
-import { buildSuggestSubtasksPrompt } from './prompts/suggest-subtasks.prompt';
+import { buildSuggestSubtasksPrompt, SUGGESTIONS_SCHEMA } from './prompts/suggest-subtasks.prompt';
 import {
   AI_COMPLETION_PROVIDER,
   AiCompletionProvider,
@@ -138,7 +138,7 @@ export class SubtaskSuggestionsService {
 
   private async callProvider(organizationId: string, system: string, user: string): Promise<string> {
     try {
-      return await this.provider.completeJson({ system, user });
+      return await this.provider.completeJson({ system, user, schema: SUGGESTIONS_SCHEMA });
     } catch (err) {
       if (err instanceof AiProviderTimeoutError) {
         this.logger.warn(`Subtask suggestions timed out for organization ${organizationId}`);
@@ -154,7 +154,11 @@ export class SubtaskSuggestionsService {
 
   private assertConfigured(): void {
     const ai = this.config.get('ai', { infer: true });
-    if (!ai?.provider || !ai.apiKey || !ai.model) {
+    const ready =
+      ai?.provider === 'claude'
+        ? Boolean(this.config.get('anthropic', { infer: true })?.apiKey)
+        : Boolean(ai?.provider && ai.apiKey && ai.model);
+    if (!ready) {
       throw new ServiceUnavailableException('Subtask suggestions are unavailable right now.');
     }
   }

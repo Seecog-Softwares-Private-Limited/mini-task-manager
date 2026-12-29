@@ -112,7 +112,11 @@ export const configuration = () => {
       'false',
   },
   ai: {
-    provider: (process.env.AI_PROVIDER || '').trim().toLowerCase(),
+    /** Subtask suggestions. Uses Claude when its key is set and no other provider is chosen. */
+    provider: (
+      (process.env.AI_PROVIDER || '').trim() ||
+      ((process.env.ANTHROPIC_API_KEY || '').trim() ? 'claude' : '')
+    ).toLowerCase(),
     apiKey: process.env.AI_API_KEY || '',
     baseUrl: (process.env.AI_BASE_URL || 'https://api.groq.com/openai/v1').replace(/\/$/, ''),
     model: (process.env.AI_MODEL || 'openai/gpt-oss-20b').trim(),
@@ -122,7 +126,7 @@ export const configuration = () => {
       10,
     ),
   },
-  /** Claude, used for AI edits of descriptions. */
+  /** Claude, used for AI edits of descriptions and subtask suggestions. */
   anthropic: {
     apiKey: (process.env.ANTHROPIC_API_KEY || '').trim(),
     model: (process.env.ANTHROPIC_MODEL || 'claude-opus-5-6').trim(),
