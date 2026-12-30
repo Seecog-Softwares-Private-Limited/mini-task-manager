@@ -1,7 +1,7 @@
 import 'package:flutter/material.dart';
 
-import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/icon_tones.dart';
 import '../../shared/widgets/app_widgets.dart';
 import 'subtask_detail_panel.dart';
 
@@ -66,7 +66,7 @@ class _NewSubtaskComposerState extends State<NewSubtaskComposer> {
                   alignLabelWithHint: true,
                   prefixIcon: Icon(
                     Icons.add_rounded,
-                    color: AppColors.textMuted.withValues(alpha: 0.7),
+                    color: IconTone.violet.of(context),
                   ),
                   border: OutlineInputBorder(
                     borderRadius: BorderRadius.circular(16),

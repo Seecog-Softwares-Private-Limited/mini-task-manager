@@ -6,6 +6,21 @@ import '../../features/billing/plans_billing_screen.dart';
 final rootScaffoldMessengerKey = GlobalKey<ScaffoldMessengerState>();
 final rootNavigatorKey = GlobalKey<NavigatorState>();
 
+/// Short message with an Undo button, replacing any message on screen.
+void showUndoMessage(String message, VoidCallback onUndo) {
+  rootScaffoldMessengerKey.currentState
+    ?..hideCurrentSnackBar()
+    ..showSnackBar(
+      SnackBar(
+        content: Text(message),
+        behavior: SnackBarBehavior.floating,
+        duration: const Duration(seconds: 5),
+        persist: false,
+        action: SnackBarAction(label: 'Undo', onPressed: onUndo),
+      ),
+    );
+}
+
 void showAppMessage(String message, {bool isError = false}) {
   rootScaffoldMessengerKey.currentState?.showSnackBar(
     SnackBar(

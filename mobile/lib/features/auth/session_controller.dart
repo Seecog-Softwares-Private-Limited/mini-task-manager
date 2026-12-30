@@ -441,6 +441,13 @@ final organizationsRepositoryProvider = Provider<OrganizationsRepository>((ref) 
 final sessionControllerProvider =
     NotifierProvider<SessionController, SessionState>(SessionController.new);
 
+/// AI edits and suggestions are for workspace owners and admins. The server
+/// enforces the same rule.
+final canUseAiProvider = Provider<bool>((ref) {
+  final role = ref.watch(selectedOrgProvider)?.myRole?.toLowerCase();
+  return role == 'owner' || role == 'admin';
+});
+
 final selectedOrgProvider = Provider<Organization?>((ref) {
   final session = ref.watch(sessionControllerProvider);
   final orgId = session.orgId;

@@ -4,10 +4,12 @@ import 'package:flutter_riverpod/flutter_riverpod.dart';
 import 'package:intl/intl.dart';
 
 import '../../core/api/api_exception.dart';
+import '../../core/messaging/app_messenger.dart';
 import '../../core/preferences/app_preferences.dart';
 import '../../core/router/app_router.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/icon_tones.dart';
 import '../../core/utils/calendar_date.dart';
 import '../../core/utils/task_display_sort.dart';
 import '../../data/models/task.dart';
@@ -24,7 +26,10 @@ import '../epics/epic_providers.dart';
 import '../epics/epics_list_section.dart';
 import 'create_task_sheet.dart';
 import 'kanban_providers.dart';
+import 'pinned_notes.dart';
+import 'pinned_tasks_provider.dart';
 import 'project_switcher.dart';
+import 'subtask_completion_utils.dart';
 import 'task_detail_sheet.dart';
 
 /// Standalone Projects board section capsules (Tasks / Recurring / Notes / Epics).
@@ -52,6 +57,7 @@ class ProjectBoardScreen extends ConsumerStatefulWidget {
 class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
   late final PageController _pageController;
   int _selectedColumn = 0;
+  bool _pinnedFilterOn = false;
 
   /// Standalone board only: which capsule is selected under ProjectSwitcher.
   int _sectionIndex = _kProjectBoardSectionTasks;
@@ -176,6 +182,9 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
     final orgId = session.orgId;
     final isDark = Theme.of(context).brightness == Brightness.dark;
     final allProjects = isAllProjectsSelection(widget.projectId);
+    // Watched here so pins load alongside the board, not after it.
+    final pinsLoaded = !allProjects &&
+        ref.watch(pinnedTasksProvider(widget.projectId)).hasValue;
     // Only the Series list (index 1) scrolls its cards clear of the FAB;
     // Calendar and Insights have no safe spot to float it.
     final onRecurringSeriesTab = ref.watch(recurringTabIndexProvider) == 1;
@@ -207,7 +216,7 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
           );
         },
         data: (rawBoard) {
-          final board = widget.embedded
+          final filteredBoard = widget.embedded
               ? _applyEmbeddedFilters(
                   rawBoard,
                   memberId: ref.watch(tasksMemberFilterProvider),
@@ -215,6 +224,15 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
                   currentUserId: session.user?.id,
                 )
               : rawBoard;
+          final pinnedNotes = _pinnedNotes(rawBoard);
+          final pinnedIds = {for (final note in pinnedNotes) note.task.id};
+          final pinnedOnly = _pinnedFilterOn && pinnedIds.isNotEmpty;
+          final board =
+              pinnedOnly ? filteredBoard.only(pinnedIds) : filteredBoard;
+          final doneStatusId = rawBoard.statuses
+              .where(isDoneStatus)
+              .map((status) => status.id)
+              .firstOrNull;
 
           if (board.statuses.isEmpty) {
             return _BoardScaffold(
@@ -254,50 +272,76 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
               widget.embedded ? rawBoard.tasks.length : totalTasks;
           final counterOverdue =
               widget.embedded ? rawBoard.overdueCount : overdueCount;
-          final boardBody = Column(
-            crossAxisAlignment: CrossAxisAlignment.stretch,
-            children: [
-              _StatusStrip(
-                statuses: board.statuses,
-                selectedIndex: _selectedColumn,
-                taskCounts: {
-                  for (final status in board.statuses)
-                    status.id: board.countForStatus(status.id),
-                },
-                colorForStatus: (status) => _parseColor(status.color),
-                onSelect: _selectColumn,
-              ),
-              Expanded(
-                child: PageView.builder(
-                  controller: _pageController,
-                  itemCount: board.statuses.length,
-                  onPageChanged: (index) {
-                    HapticFeedback.selectionClick();
-                    setState(() => _selectedColumn = index);
+          final boardBody = LayoutBuilder(
+            builder: (context, constraints) => Column(
+              crossAxisAlignment: CrossAxisAlignment.stretch,
+              children: [
+                if (pinsLoaded && rawBoard.tasks.isNotEmpty)
+                  PinnedNotes(
+                    notes: pinnedNotes,
+                    // Leave room for the board on short screens.
+                    compact: constraints.maxHeight < 380,
+                    filterOn: pinnedOnly,
+                    onFilterChanged: (on) =>
+                        setState(() => _pinnedFilterOn = on),
+                    canMarkDone: (task) =>
+                        doneStatusId != null && _canMarkPinnedDone(task),
+                    onOpen: (task) => _openTaskSheet(context, ref,
+                        task: task, board: rawBoard),
+                    onUnpin: _unpin,
+                    onMarkDone: (note) => _markPinnedDone(note, doneStatusId!),
+                    onUpdate: (taskId, {note, color}) =>
+                        _pins.edit(taskId, note: note, color: color),
+                    onReorder: (taskIds) => _pins.reorder(taskIds),
+                  ),
+                _StatusStrip(
+                  statuses: board.statuses,
+                  selectedIndex: _selectedColumn,
+                  taskCounts: {
+                    for (final status in board.statuses)
+                      status.id: board.countForStatus(status.id),
                   },
-                  itemBuilder: (context, index) {
-                    final status = board.statuses[index];
-                    final tasks = board.tasksForStatus(status.id);
-                    return _ColumnPage(
-                      status: status,
-                      statusColor: _parseColor(status.color),
-                      tasks: tasks,
-                      onRefresh: () async {
-                        ref.invalidate(projectBoardProvider(widget.projectId));
-                        await ref.read(
-                            projectBoardProvider(widget.projectId).future);
-                      },
-                      onOpenTask: (task) => _openTaskSheet(
-                        context,
-                        ref,
-                        task: task,
-                        board: rawBoard,
-                      ),
-                    );
-                  },
+                  colorForStatus: (status) => _parseColor(status.color),
+                  onSelect: _selectColumn,
                 ),
-              ),
-            ],
+                Expanded(
+                  child: PageView.builder(
+                    controller: _pageController,
+                    itemCount: board.statuses.length,
+                    onPageChanged: (index) {
+                      HapticFeedback.selectionClick();
+                      setState(() => _selectedColumn = index);
+                    },
+                    itemBuilder: (context, index) {
+                      final status = board.statuses[index];
+                      final tasks = board.tasksForStatus(status.id);
+                      return _ColumnPage(
+                        status: status,
+                        statusColor: _parseColor(status.color),
+                        tasks: tasks,
+                        pinnedIds: pinnedIds,
+                        onTogglePin: allProjects || isDoneStatus(status)
+                            ? null
+                            : (task) => _togglePin(task, pinnedNotes),
+                        onRefresh: () async {
+                          ref.invalidate(
+                              projectBoardProvider(widget.projectId));
+                          ref.invalidate(pinnedTasksProvider(widget.projectId));
+                          await ref.read(
+                              projectBoardProvider(widget.projectId).future);
+                        },
+                        onOpenTask: (task) => _openTaskSheet(
+                          context,
+                          ref,
+                          task: task,
+                          board: rawBoard,
+                        ),
+                      );
+                    },
+                  ),
+                ),
+              ],
+            ),
           );
 
           // Standalone meta still uses columns; Tasks tab uses Expanded KPI row below.
@@ -470,6 +514,82 @@ class _ProjectBoardScreenState extends ConsumerState<ProjectBoardScreen> {
     );
   }
 
+  /// Pins on open tasks. Finished tasks drop off the row; their note returns
+  /// if they are reopened.
+  List<PinnedNote> _pinnedNotes(ProjectBoardData board) {
+    if (isAllProjectsSelection(widget.projectId)) return const [];
+    final pins = ref.watch(pinnedTasksProvider(widget.projectId)).valueOrNull;
+    if (pins == null) return const [];
+    final doneIds = {
+      for (final status in board.statuses)
+        if (isDoneStatus(status)) status.id,
+    };
+    final openTasks = {
+      for (final task in board.tasks)
+        if (!doneIds.contains(task.statusId)) task.id: task,
+    };
+    return [
+      for (final pin in pins)
+        if (openTasks[pin.taskId] case final task?) (pin: pin, task: task),
+    ];
+  }
+
+  PinnedTasksNotifier get _pins =>
+      ref.read(pinnedTasksProvider(widget.projectId).notifier);
+
+  void _unpin(PinnedNote note) {
+    HapticFeedback.selectionClick();
+    final pins = _pins;
+    final order = pins.order;
+    pins.unpin(note.pin.taskId);
+    showUndoMessage('Task unpinned', () => pins.restore(note.pin, order));
+  }
+
+  void _togglePin(Task task, List<PinnedNote> notes) {
+    for (final note in notes) {
+      if (note.task.id == task.id) return _unpin(note);
+    }
+    HapticFeedback.selectionClick();
+    _pins.pin(task.id);
+  }
+
+  bool _canMarkPinnedDone(Task task) =>
+      canEditTaskWorkflowFields(
+        org: ref.read(selectedOrgProvider),
+        userId: ref.read(sessionControllerProvider).user?.id,
+        task: task,
+        members: const [],
+      ) ||
+      isUserStoredAssigneeOnTask(
+        task: task,
+        userId: ref.read(sessionControllerProvider).user?.id,
+      );
+
+  Future<void> _markPinnedDone(PinnedNote note, String doneStatusId) async {
+    final previous = note.task.statusId;
+    final tasks = ref.read(tasksRepositoryProvider);
+    final container = ProviderScope.containerOf(context, listen: false);
+    final board = projectBoardProvider(widget.projectId);
+
+    Future<bool> move(String statusId) async {
+      try {
+        await tasks.updateTask(taskId: note.task.id, statusId: statusId);
+        container.invalidate(board);
+        return true;
+      } catch (error) {
+        showAppMessage(userFacingError(error), isError: true);
+        return false;
+      }
+    }
+
+    if (!await move(doneStatusId)) return;
+    if (previous == null) {
+      showAppMessage('Moved to Done and unpinned');
+    } else {
+      showUndoMessage('Moved to Done and unpinned', () => move(previous));
+    }
+  }
+
   Color _parseColor(String? raw) {
     if (raw == null || raw.isEmpty) return AppColors.primary;
     var value = raw.replaceAll('#', '');
@@ -524,7 +644,10 @@ ProjectBoardData _applyEmbeddedFilters(
   final statusTypeById = statusTypeMapFrom(board.statuses);
   return ProjectBoardData(
     statuses: board.statuses,
-    tasks: sortTasksForDisplay(filtered, statusTypeById: statusTypeById),
+    tasks: sortTasksForDisplay(
+      filtered,
+      statusTypeById: statusTypeById,
+    ),
     projectName: board.projectName,
     tasksByStatus: sortTasksByStatusMap(
       tasksByStatus,
@@ -1015,6 +1138,8 @@ class _ColumnPage extends StatelessWidget {
     required this.tasks,
     required this.onOpenTask,
     this.onRefresh,
+    this.pinnedIds = const {},
+    this.onTogglePin,
   });
 
   final WorkflowStatus status;
@@ -1022,35 +1147,42 @@ class _ColumnPage extends StatelessWidget {
   final List<Task> tasks;
   final ValueChanged<Task> onOpenTask;
   final Future<void> Function()? onRefresh;
+  final Set<String> pinnedIds;
+  final ValueChanged<Task>? onTogglePin;
 
   @override
   Widget build(BuildContext context) {
-    final listView = tasks.isEmpty
-        ? ListView(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.all(AppSpacing.lg),
-            children: [
-              const SizedBox(height: AppSpacing.xl),
-              _EmptyColumnState(
-                  statusName: status.name, statusColor: statusColor),
-            ],
-          )
-        : ListView.separated(
-            physics: const AlwaysScrollableScrollPhysics(),
-            padding: const EdgeInsets.fromLTRB(
-                AppSpacing.md, AppSpacing.xs, AppSpacing.md, 100),
-            itemCount: tasks.length,
-            separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
-            itemBuilder: (context, index) {
-              final task = tasks[index];
-              return RepaintBoundary(
-                child: _PremiumTaskCard(
-                  task: task,
-                  onTap: () => onOpenTask(task),
-                ),
-              );
-            },
+    final Widget listView;
+    if (tasks.isEmpty) {
+      listView = ListView(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.all(AppSpacing.lg),
+        children: [
+          const SizedBox(height: AppSpacing.xl),
+          _EmptyColumnState(statusName: status.name, statusColor: statusColor),
+        ],
+      );
+    } else {
+      listView = ListView.separated(
+        physics: const AlwaysScrollableScrollPhysics(),
+        padding: const EdgeInsets.fromLTRB(
+            AppSpacing.md, AppSpacing.xs, AppSpacing.md, 100),
+        itemCount: tasks.length,
+        separatorBuilder: (_, __) => const SizedBox(height: AppSpacing.sm),
+        itemBuilder: (context, index) {
+          final task = tasks[index];
+          return RepaintBoundary(
+            child: _PremiumTaskCard(
+              task: task,
+              onTap: () => onOpenTask(task),
+              pinned: pinnedIds.contains(task.id),
+              onTogglePin:
+                  onTogglePin == null ? null : () => onTogglePin!(task),
+            ),
           );
+        },
+      );
+    }
 
     if (onRefresh == null) return listView;
 
@@ -1101,10 +1233,17 @@ class _EmptyColumnState extends StatelessWidget {
 }
 
 class _PremiumTaskCard extends StatelessWidget {
-  const _PremiumTaskCard({required this.task, required this.onTap});
+  const _PremiumTaskCard({
+    required this.task,
+    required this.onTap,
+    this.pinned = false,
+    this.onTogglePin,
+  });
 
   final Task task;
   final VoidCallback onTap;
+  final bool pinned;
+  final VoidCallback? onTogglePin;
 
   @override
   Widget build(BuildContext context) {
@@ -1114,9 +1253,11 @@ class _PremiumTaskCard extends StatelessWidget {
     final subtaskProgress = task.subtasks.isEmpty
         ? null
         : task.completedSubtasks / task.subtasks.length;
-    final borderColor = isDark
-        ? Colors.white.withValues(alpha: 0.08)
-        : AppColors.border.withValues(alpha: 0.75);
+    final borderColor = pinned
+        ? IconTone.amber.of(context).withValues(alpha: 0.6)
+        : isDark
+            ? Colors.white.withValues(alpha: 0.08)
+            : AppColors.border.withValues(alpha: 0.75);
 
     final title = task.title.trim().isEmpty ? 'Untitled task' : task.title;
     final titleColor = isDark ? Colors.white : AppColors.textPrimary;
@@ -1240,14 +1381,30 @@ class _PremiumTaskCard extends StatelessWidget {
                       ),
                     ),
                   ),
-                  Padding(
-                    padding: const EdgeInsets.only(
-                        right: AppSpacing.xs, top: AppSpacing.sm),
-                    child: Icon(
-                      Icons.chevron_right_rounded,
-                      color: AppColors.textMuted.withValues(alpha: 0.7),
+                  if (onTogglePin != null)
+                    IconButton(
+                      tooltip: pinned
+                          ? 'Unpin task'
+                          : 'Pin to top (only you see it)',
+                      isSelected: pinned,
+                      onPressed: onTogglePin,
+                      icon: ToneIcon(
+                        pinned
+                            ? Icons.push_pin_rounded
+                            : Icons.push_pin_outlined,
+                        tone: IconTone.amber,
+                        size: 20,
+                      ),
+                    )
+                  else
+                    Padding(
+                      padding: const EdgeInsets.only(
+                          right: AppSpacing.xs, top: AppSpacing.sm),
+                      child: Icon(
+                        Icons.chevron_right_rounded,
+                        color: AppColors.textMuted.withValues(alpha: 0.7),
+                      ),
                     ),
-                  ),
                 ],
               ),
             ],

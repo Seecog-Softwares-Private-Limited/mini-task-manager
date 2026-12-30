@@ -14,6 +14,7 @@ import '../../core/utils/subtask_default_due.dart';
 import '../../core/utils/html_plain_text.dart';
 import '../../core/utils/recurrence_display.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/icon_tones.dart';
 import '../../data/models/subtask_completion_record.dart';
 import '../../data/models/epic.dart';
 import '../../data/models/project_member.dart';
@@ -22,6 +23,7 @@ import '../../data/models/task_attachment.dart';
 import '../../data/models/task_comment.dart';
 import '../../data/repositories/attachments_repository.dart';
 import '../../data/models/workflow.dart';
+import '../../shared/widgets/description_content.dart';
 import '../../shared/widgets/user_avatar.dart';
 import '../auth/session_controller.dart';
 import '../epics/epic_picker_sheet.dart';
@@ -30,6 +32,8 @@ import '../kanban/kanban_providers.dart';
 import '../projects/projects_providers.dart';
 import '../recurring/recurring_actions.dart';
 import '../recurring/recurring_providers.dart';
+import 'ai_edit_field.dart';
+import 'description_view_dialog.dart';
 import 'subtask_completion_sheet.dart';
 import 'subtask_completion_utils.dart';
 import 'subtask_compact_row.dart';
@@ -41,8 +45,7 @@ import 'attachment_picker_section.dart';
 import 'attachment_preview.dart';
 import 'assignee_picker_sheet.dart';
 import 'require_location_toggle.dart';
-// AI suggestions UI hidden for now — keep panel code for later.
-// import 'subtask_suggestions_panel.dart';
+import 'subtask_suggestions_drawer.dart';
 
 /// How much of the task detail UI to show.
 enum TaskDetailMode {
@@ -124,7 +127,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     _task = widget.task;
     _titleController = TextEditingController(text: widget.task.title);
     _descriptionController = TextEditingController(
-      text: stripHtmlToPlainText(widget.task.description),
+      text: htmlToEditableText(widget.task.description),
     );
     _titleFocusNode = FocusNode();
     _descriptionFocusNode = FocusNode();
@@ -202,18 +205,26 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
   }
 
   bool _refreshingChecklist = false;
+  bool _checklistJustRefreshed = false;
 
   Future<void> _manualRefreshChecklist() async {
     if (!mounted || _refreshingChecklist) return;
     setState(() => _refreshingChecklist = true);
     try {
-      final task =
-          await ref.read(tasksRepositoryProvider).fetchTask(widget.task.id);
+      // Keep the spin visible for a beat even when the refresh is instant.
+      final (task, _) = await (
+        ref.read(tasksRepositoryProvider).fetchTask(widget.task.id),
+        Future<void>.delayed(const Duration(milliseconds: 650)),
+      ).wait;
       if (!mounted) return;
       final merged = _mergeSubtasksPreservingOrder(_subtasks, task.subtasks);
       setState(() {
         _task = task;
         _subtasks = merged;
+        _checklistJustRefreshed = true;
+      });
+      Future<void>.delayed(const Duration(milliseconds: 1400), () {
+        if (mounted) setState(() => _checklistJustRefreshed = false);
       });
       widget.onUpdated();
     } catch (_) {
@@ -379,7 +390,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
       _titleController.text = _task.title;
     }
     if (!_isEditingDescription) {
-      _descriptionController.text = stripHtmlToPlainText(_task.description);
+      _descriptionController.text = htmlToEditableText(_task.description);
     }
   }
 
@@ -391,7 +402,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
 
   Future<void> _saveDescription() async {
     final description = _descriptionController.text.trim();
-    final current = stripHtmlToPlainText(_task.description);
+    final current = htmlToEditableText(_task.description);
     if (description == current) return;
     await _patchTask(description: description);
   }
@@ -407,10 +418,30 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     if (mounted) setState(() => _isEditingTitle = false);
   }
 
-  Future<void> _commitDescriptionEdit() async {
+  Future<void>? _descriptionCommit;
+
+  /// Leaving the text box and using AI can both ask for this; save once.
+  Future<void> _commitDescriptionEdit() => _descriptionCommit ??=
+      _saveDescriptionEdit().whenComplete(() => _descriptionCommit = null);
+
+  Future<void> _saveDescriptionEdit() async {
     if (!_isEditingDescription) return;
     await _saveDescription();
     if (mounted) setState(() => _isEditingDescription = false);
+  }
+
+  /// Saves any typing in progress, then gives AI the saved description.
+  Future<String?> _prepareAiDescription() async {
+    final wasEditing = _isEditingDescription;
+    await _commitDescriptionEdit();
+    if (wasEditing && _error != null) return null;
+    return _task.description ?? '';
+  }
+
+  /// AI edits are saved at once; Undo puts the old description back.
+  Future<String?> _applyAiDescription(String text) async {
+    await _patchTask(description: text);
+    return _error == null ? _task.description ?? '' : null;
   }
 
   void _startEditingTitle() {
@@ -749,9 +780,16 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
   }
 
   Future<void> _appendSubtask(String rawTitle) async {
-    if (_saving || _addingSubtask || _savingSubtaskIndex != null) return;
     final title = rawTitle.trim();
     if (title.isEmpty || title.length > subtaskTitleMaxLength) return;
+    await _appendSubtasks([title]);
+  }
+
+  /// Adds new subtasks above the others. Returns why they could not be saved.
+  Future<String?> _appendSubtasks(List<String> titles) async {
+    if (_saving || _addingSubtask || _savingSubtaskIndex != null) {
+      return 'The checklist is still saving. Try again in a moment.';
+    }
 
     final previous = List<TaskSubtask>.from(_subtasks);
     final nowIso = DateTime.now().toUtc().toIso8601String();
@@ -759,18 +797,19 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
       runDueDate: isRecurringTask(_task) ? _task.dueDate : null,
     );
     final updated = [
-      TaskSubtask(
-        id: generateClientId(),
-        title: title,
-        completed: false,
-        status: 'TODO',
-        priority: 'MEDIUM',
-        dueDate: due.dueDate,
-        dueTime: due.dueTime,
-        requireLocation: _task.requireLocation,
-        createdAt: nowIso,
-        updatedAt: nowIso,
-      ),
+      for (final title in titles)
+        TaskSubtask(
+          id: generateClientId(),
+          title: title,
+          completed: false,
+          status: 'TODO',
+          priority: 'MEDIUM',
+          dueDate: due.dueDate,
+          dueTime: due.dueTime,
+          requireLocation: _task.requireLocation,
+          createdAt: nowIso,
+          updatedAt: nowIso,
+        ),
       ...previous,
     ];
     setState(() {
@@ -795,7 +834,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
             taskId: _task.id,
             subtasks: updated,
           );
-      if (!mounted) return;
+      if (!mounted) return null;
       setState(() {
         _task = saved;
         _subtasks = _mergeSubtasksPreservingOrder(
@@ -805,90 +844,18 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
         );
       });
       widget.onUpdated();
+      return null;
     } on ApiException catch (e) {
-      if (!mounted) return;
+      if (!mounted) return e.message;
       setState(() {
         _error = e.message;
         _subtasks = previous;
       });
+      return e.message;
     } finally {
       if (mounted) setState(() => _addingSubtask = false);
     }
   }
-
-  // AI suggestions UI hidden for now.
-  // Future<void> _acceptSuggestedSubtasks(List<String> titles) async {
-  //   if (_saving || _addingSubtask || _savingSubtaskIndex != null) return;
-  //   final taken = _subtasks
-  //       .map((s) => normalizeSuggestionTitle(s.title))
-  //       .where((t) => t.isNotEmpty)
-  //       .toSet();
-  //   final additions = <TaskSubtask>[];
-  //   final nowIso = DateTime.now().toUtc().toIso8601String();
-  //   for (final raw in titles) {
-  //     final trimmed = clampSubtaskTitle(raw);
-  //     final key = normalizeSuggestionTitle(trimmed);
-  //     if (trimmed.isEmpty || taken.contains(key)) continue;
-  //     taken.add(key);
-  //     additions.add(
-  //       TaskSubtask(
-  //         id: generateClientId(),
-  //         title: trimmed,
-  //         completed: false,
-  //         status: 'TODO',
-  //         priority: 'MEDIUM',
-  //         requireLocation: _task.requireLocation,
-  //         createdAt: nowIso,
-  //         updatedAt: nowIso,
-  //       ),
-  //     );
-  //   }
-  //   if (additions.isEmpty) return;
-  //
-  //   final previous = List<TaskSubtask>.from(_subtasks);
-  //   final updated = [...additions, ...previous];
-  //   setState(() {
-  //     _subtasks = updated;
-  //     _addingSubtask = true;
-  //     _error = null;
-  //   });
-  //   WidgetsBinding.instance.addPostFrameCallback((_) {
-  //     final ctx = _checklistAddKey.currentContext;
-  //     if (ctx != null && mounted) {
-  //       Scrollable.ensureVisible(
-  //         ctx,
-  //         alignment: 0.1,
-  //         duration: const Duration(milliseconds: 200),
-  //         curve: Curves.easeOut,
-  //       );
-  //     }
-  //   });
-  //   try {
-  //     final saved = await ref.read(tasksRepositoryProvider).updateTask(
-  //           taskId: _task.id,
-  //           subtasks: updated,
-  //         );
-  //     if (!mounted) return;
-  //     setState(() {
-  //       _task = saved;
-  //       _subtasks = _mergeSubtasksPreservingOrder(
-  //         updated,
-  //         saved.subtasks,
-  //         appendServerOnly: false,
-  //       );
-  //     });
-  //     widget.onUpdated();
-  //   } on ApiException catch (e) {
-  //     if (!mounted) return;
-  //     setState(() {
-  //       _error = e.message;
-  //       _subtasks = previous;
-  //     });
-  //     rethrow;
-  //   } finally {
-  //     if (mounted) setState(() => _addingSubtask = false);
-  //   }
-  // }
 
   void _cancelSubtaskEdit(int index) {
     final id = _subtasks[index].id;
@@ -1325,6 +1292,7 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
     final currentUserId = session.user?.id;
     final orgId = session.orgId ?? '';
     final org = ref.watch(selectedOrgProvider);
+    final canUseAi = ref.watch(canUseAiProvider);
     final isRunChecklist = widget.mode == TaskDetailMode.runChecklist;
     final isPastRecurringRun = _task.recurringTemplateId != null &&
         _task.recurringTemplateId!.isNotEmpty &&
@@ -1494,6 +1462,10 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                   descriptionFocusNode: _descriptionFocusNode,
                   onStartEditingDescription: _startEditingDescription,
                   onCommitDescription: _commitDescriptionEdit,
+                  canUseAi: canUseAi,
+                  organizationId: orgId,
+                  onPrepareAiDescription: _prepareAiDescription,
+                  onAiDescription: _applyAiDescription,
                   onStatusChanged: (statusId) => _patchTask(statusId: statusId),
                   onPriorityChanged: (priority) =>
                       _patchTask(priority: priority),
@@ -1550,59 +1522,30 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                       child: Row(
                         crossAxisAlignment: CrossAxisAlignment.start,
                         children: [
-                          Container(
-                            width: 36,
-                            height: 36,
-                            decoration: BoxDecoration(
-                              color: AppColors.primary.withValues(alpha: 0.1),
-                              borderRadius: BorderRadius.circular(10),
-                            ),
-                            child: const Icon(
-                              Icons.check_box_outlined,
-                              size: 18,
-                              color: AppColors.primary,
-                            ),
+                          const ToneIconTile(
+                            Icons.check_box_outlined,
+                            tone: IconTone.violet,
                           ),
                           const SizedBox(width: AppSpacing.sm),
                           Expanded(
                             child: Column(
                               crossAxisAlignment: CrossAxisAlignment.start,
                               children: [
-                                Row(
+                                Wrap(
+                                  spacing: 6,
+                                  runSpacing: 2,
+                                  crossAxisAlignment: WrapCrossAlignment.center,
                                   children: [
-                                    Text('Checklist',
-                                        style: Theme.of(context)
-                                            .textTheme
-                                            .titleMedium),
-                                    const SizedBox(width: 4),
-                                    SizedBox(
-                                      width: 26,
-                                      height: 26,
-                                      child: _refreshingChecklist
-                                          ? Padding(
-                                              padding: const EdgeInsets.all(5),
-                                              child: CircularProgressIndicator(
-                                                strokeWidth: 1.8,
-                                                color: AppColors.primary
-                                                    .withValues(alpha: 0.6),
-                                              ),
-                                            )
-                                          : Material(
-                                              color: Colors.transparent,
-                                              borderRadius:
-                                                  BorderRadius.circular(6),
-                                              child: InkWell(
-                                                borderRadius:
-                                                    BorderRadius.circular(6),
-                                                onTap: _manualRefreshChecklist,
-                                                child: Icon(
-                                                  Icons.refresh_rounded,
-                                                  size: 16,
-                                                  color: AppColors.primary
-                                                      .withValues(alpha: 0.55),
-                                                ),
-                                              ),
-                                            ),
+                                    Text(
+                                      'Checklist',
+                                      style: Theme.of(context)
+                                          .textTheme
+                                          .titleMedium,
+                                    ),
+                                    _RefreshButton(
+                                      refreshing: _refreshingChecklist,
+                                      refreshed: _checklistJustRefreshed,
+                                      onTap: _manualRefreshChecklist,
                                     ),
                                   ],
                                 ),
@@ -1618,6 +1561,25 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                               ],
                             ),
                           ),
+                          if (canUseAi && allowChecklistStructureEdit)
+                            SubtaskSuggestionsButton(
+                              key: ValueKey('ai-suggest-${_task.id}'),
+                              organizationId: orgId,
+                              taskTitle: _task.title,
+                              taskDescription: _isEditingDescription
+                                  ? _descriptionController.text
+                                  : _task.description ?? '',
+                              existingTitles: () => [
+                                for (final s in _subtasks) s.title,
+                              ],
+                              note: _task.recurringTemplateId
+                                          ?.trim()
+                                          .isNotEmpty ==
+                                      true
+                                  ? 'Added steps apply to this run only, not the recurring template.'
+                                  : null,
+                              onAdd: _appendSubtasks,
+                            ),
                           if (checklistTotal > 0)
                             Column(
                               crossAxisAlignment: CrossAxisAlignment.end,
@@ -1690,27 +1652,6 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
                         onSubmit: _appendSubtask,
                       ),
                     ),
-                    // AI suggestions UI hidden for now.
-                    // const SizedBox(height: AppSpacing.sm),
-                    // if (orgId.isNotEmpty)
-                    //   SubtaskSuggestionsPanel(
-                    //     key: ValueKey<String>('ai-suggest-${_task.id}'),
-                    //     organizationId: orgId,
-                    //     taskId: _task.id,
-                    //     purposeInput: true,
-                    //     draftDescription: stripHtmlToPlainText(_task.description),
-                    //     existingTitles:
-                    //         _subtasks.map((s) => s.title).toList(),
-                    //     disabled: _saving ||
-                    //         _addingSubtask ||
-                    //         _savingSubtaskIndex != null,
-                    //     note: (_task.recurringTemplateId != null &&
-                    //             _task.recurringTemplateId!.trim().isNotEmpty)
-                    //         ? 'Added steps apply to this run only, not the recurring template.'
-                    //         : null,
-                    //     reportAcceptErrors: false,
-                    //     onAccept: _acceptSuggestedSubtasks,
-                    //   ),
                     const SizedBox(height: AppSpacing.sm),
                   ],
                   if (_subtasks.isEmpty && allowChecklistStructureEdit)
@@ -1934,6 +1875,60 @@ class _TaskDetailSheetState extends ConsumerState<TaskDetailSheet> {
   }
 }
 
+class _RefreshButton extends StatelessWidget {
+  const _RefreshButton({
+    required this.refreshing,
+    required this.refreshed,
+    required this.onTap,
+  });
+
+  final bool refreshing;
+  final bool refreshed;
+  final VoidCallback onTap;
+
+  @override
+  Widget build(BuildContext context) {
+    final color = (refreshed ? IconTone.emerald : IconTone.violet).of(context);
+    return Semantics(
+      button: true,
+      label: 'Refresh checklist',
+      excludeSemantics: true,
+      child: Material(
+        color: color.withValues(alpha: 0.1),
+        shape: StadiumBorder(
+          side: BorderSide(color: color.withValues(alpha: 0.2)),
+        ),
+        clipBehavior: Clip.antiAlias,
+        child: InkWell(
+          onTap: refreshing ? null : onTap,
+          child: Padding(
+            padding: const EdgeInsets.all(6),
+            child: Row(
+              mainAxisSize: MainAxisSize.min,
+              children: [
+                if (refreshing)
+                  SizedBox.square(
+                    dimension: 14,
+                    child: CircularProgressIndicator(
+                      strokeWidth: 1.8,
+                      color: color,
+                    ),
+                  )
+                else
+                  Icon(
+                    refreshed ? Icons.check_rounded : Icons.refresh_rounded,
+                    size: 14,
+                    color: color,
+                  ),
+              ],
+            ),
+          ),
+        ),
+      ),
+    );
+  }
+}
+
 class _TaskMetaSection extends StatefulWidget {
   const _TaskMetaSection({
     required this.task,
@@ -1948,6 +1943,10 @@ class _TaskMetaSection extends StatefulWidget {
     required this.descriptionFocusNode,
     required this.onStartEditingDescription,
     required this.onCommitDescription,
+    required this.canUseAi,
+    required this.organizationId,
+    required this.onPrepareAiDescription,
+    required this.onAiDescription,
     required this.onStatusChanged,
     required this.onPriorityChanged,
     required this.onPickDueDate,
@@ -1973,6 +1972,10 @@ class _TaskMetaSection extends StatefulWidget {
   final FocusNode descriptionFocusNode;
   final VoidCallback onStartEditingDescription;
   final Future<void> Function() onCommitDescription;
+  final bool canUseAi;
+  final String organizationId;
+  final Future<String?> Function() onPrepareAiDescription;
+  final Future<String?> Function(String text) onAiDescription;
   final ValueChanged<String> onStatusChanged;
   final ValueChanged<String> onPriorityChanged;
   final VoidCallback onPickDueDate;
@@ -2015,6 +2018,8 @@ class _TaskMetaSection extends StatefulWidget {
 class _TaskMetaSectionState extends State<_TaskMetaSection> {
   final _tagController = TextEditingController();
   bool _advanceOptionsExpanded = false;
+  final _aiFieldKey = GlobalKey<AiEditFieldState>();
+  bool _aiBusy = false;
 
   @override
   void dispose() {
@@ -2029,7 +2034,10 @@ class _TaskMetaSectionState extends State<_TaskMetaSection> {
     final assignedTo = _activeAssigneeIds(widget.task, widget.members)
         .map((id) => _resolveMember(id, widget.members, widget.currentUserId))
         .toList();
-    final detailsText = _stripHtml(widget.task.description ?? '');
+    final description = widget.task.description ?? '';
+    final hasDescription = htmlToEditableText(description).isNotEmpty ||
+        description.toLowerCase().contains('<img');
+    final canUseAi = widget.canUseAi && widget.canEditDetails;
     final selectedStatus = _TaskMetaSection.findStatus(
       widget.statuses,
       widget.task.statusId,
@@ -2043,9 +2051,32 @@ class _TaskMetaSectionState extends State<_TaskMetaSection> {
     return Column(
       crossAxisAlignment: CrossAxisAlignment.start,
       children: [
-        Text('Details', style: Theme.of(context).textTheme.titleMedium),
-        const SizedBox(height: AppSpacing.sm),
-        if (widget.canEditDetails && widget.isEditingDescription)
+        Row(
+          children: [
+            Expanded(
+              child: Text(
+                'Details',
+                style: Theme.of(context).textTheme.titleMedium,
+              ),
+            ),
+            if (canUseAi)
+              FormatDescriptionButton(
+                fieldKey: _aiFieldKey,
+                value: widget.isEditingDescription
+                    ? widget.descriptionController.text
+                    : description,
+                busy: _aiBusy,
+                enabled: !widget.saving,
+              ),
+            DescriptionViewButton(
+              kind: 'Task',
+              title: widget.task.title,
+              value: description,
+            ),
+          ],
+        ),
+        const SizedBox(height: AppSpacing.xs),
+        if (widget.canEditDetails && widget.isEditingDescription) ...[
           TextField(
             controller: widget.descriptionController,
             focusNode: widget.descriptionFocusNode,
@@ -2075,64 +2106,20 @@ class _TaskMetaSectionState extends State<_TaskMetaSection> {
                 ),
               ),
             ),
+          ),
+          if (containsHtmlTags(description)) const RichTextLossHint(),
+        ] else if (hasDescription && widget.canEditDetails)
+          FormattedDescriptionBox(
+            value: description,
+            onEdit: _aiBusy ? null : widget.onStartEditingDescription,
           )
+        else if (hasDescription)
+          DescriptionContent(description)
         else if (widget.canEditDetails)
-          Material(
-            color: Colors.transparent,
-            child: InkWell(
-              onTap: widget.onStartEditingDescription,
-              borderRadius: BorderRadius.circular(12),
-              child: Container(
-                width: double.infinity,
-                padding: const EdgeInsets.all(AppSpacing.md),
-                decoration: BoxDecoration(
-                  borderRadius: BorderRadius.circular(12),
-                  border: Border.all(
-                    color:
-                        Theme.of(context).dividerColor.withValues(alpha: 0.45),
-                  ),
-                ),
-                child: Column(
-                  crossAxisAlignment: CrossAxisAlignment.start,
-                  children: [
-                    if (detailsText.isNotEmpty)
-                      Text(detailsText)
-                    else
-                      Text(
-                        'No description yet',
-                        style: Theme.of(context).textTheme.bodyMedium?.copyWith(
-                              color: AppColors.textMuted,
-                              fontStyle: FontStyle.italic,
-                            ),
-                      ),
-                    const SizedBox(height: AppSpacing.sm),
-                    Row(
-                      children: [
-                        Icon(
-                          Icons.edit_outlined,
-                          size: 14,
-                          color: AppColors.textMuted.withValues(alpha: 0.75),
-                        ),
-                        const SizedBox(width: 4),
-                        Text(
-                          'Tap to edit',
-                          style: Theme.of(context)
-                              .textTheme
-                              .labelSmall
-                              ?.copyWith(
-                                color:
-                                    AppColors.textMuted.withValues(alpha: 0.75),
-                              ),
-                        ),
-                      ],
-                    ),
-                  ],
-                ),
-              ),
-            ),
+          FormattedDescriptionBox(
+            value: 'No description yet',
+            onEdit: _aiBusy ? null : widget.onStartEditingDescription,
           )
-        else if (detailsText.isNotEmpty)
-          Text(detailsText)
         else
           Text(
             'No description yet',
@@ -2141,6 +2128,19 @@ class _TaskMetaSectionState extends State<_TaskMetaSection> {
                 .bodyMedium
                 ?.copyWith(color: AppColors.textMuted),
           ),
+        if (canUseAi) ...[
+          const SizedBox(height: AppSpacing.sm),
+          AiEditField(
+            key: _aiFieldKey,
+            value: description,
+            organizationId: widget.organizationId,
+            enabled: !widget.saving,
+            appliedHint: 'It is saved.',
+            prepare: widget.onPrepareAiDescription,
+            onChanged: widget.onAiDescription,
+            onBusyChanged: (busy) => setState(() => _aiBusy = busy),
+          ),
+        ],
         const SizedBox(height: AppSpacing.lg),
         Material(
           color: Colors.transparent,
@@ -2221,7 +2221,7 @@ class _TaskMetaSectionState extends State<_TaskMetaSection> {
                               size: 18,
                               color: isOverdue
                                   ? AppColors.danger
-                                  : AppColors.textMuted,
+                                  : IconTone.blue.of(context),
                             ),
                             style: OutlinedButton.styleFrom(
                               foregroundColor:
@@ -2265,7 +2265,8 @@ class _TaskMetaSectionState extends State<_TaskMetaSection> {
                             child: Row(
                               mainAxisAlignment: MainAxisAlignment.center,
                               children: [
-                                const Icon(Icons.schedule_rounded, size: 18),
+                                const ToneIcon(Icons.schedule_rounded,
+                                    tone: IconTone.blue),
                                 const SizedBox(width: 8),
                                 Flexible(
                                   child: Text(
@@ -2907,7 +2908,7 @@ class _PlaceholderAvatar extends StatelessWidget {
       radius: 20,
       backgroundColor: AppColors.border.withValues(alpha: 0.45),
       child: Icon(Icons.person_outline_rounded,
-          color: AppColors.textMuted, size: 20),
+          color: IconTone.emerald.of(context), size: 20),
     );
   }
 }
@@ -2971,11 +2972,6 @@ Color _priorityColor(String priority) {
     'CRITICAL' => AppColors.danger,
     _ => AppColors.sky,
   };
-}
-
-String _stripHtml(String value) {
-  final withoutTags = value.replaceAll(RegExp(r'<[^>]*>'), ' ');
-  return withoutTags.replaceAll(RegExp(r'\s+'), ' ').trim();
 }
 
 String _compactId(String value) {

@@ -11,46 +11,85 @@ class _FakeAiRepository implements AiRepository {
   _FakeAiRepository(this.reply);
 
   final Future<String> Function(String text, String instruction) reply;
+  bool? askedForHtml;
 
   @override
   Future<String> editText({
     required String organizationId,
     required String text,
     required String instruction,
-  }) =>
-      reply(text, instruction);
+    bool asHtml = false,
+  }) {
+    askedForHtml = asHtml;
+    return reply(text, instruction);
+  }
 
   @override
   dynamic noSuchMethod(Invocation invocation) => super.noSuchMethod(invocation);
 }
 
-Future<TextEditingController> _pump(
+/// Holds the description, like the task and subtask forms do.
+class _Host extends StatefulWidget {
+  const _Host();
+
+  @override
+  State<_Host> createState() => _HostState();
+}
+
+class _HostState extends State<_Host> {
+  final fieldKey = GlobalKey<AiEditFieldState>();
+  String text = '500 + 300';
+  bool busy = false;
+  bool failSave = false;
+
+  void type(String value) => setState(() => text = value);
+
+  @override
+  Widget build(BuildContext context) => Scaffold(
+        body: Column(
+          children: [
+            FormatDescriptionButton(
+              fieldKey: fieldKey,
+              value: text,
+              busy: busy,
+            ),
+            AiEditField(
+              key: fieldKey,
+              value: text,
+              organizationId: 'org',
+              onBusyChanged: (value) => setState(() => busy = value),
+              onChanged: (value) async {
+                if (failSave) return null;
+                setState(() => text = value);
+                return value;
+              },
+            ),
+          ],
+        ),
+      );
+}
+
+late _FakeAiRepository _ai;
+
+Future<_HostState> _pump(
   WidgetTester tester,
-  Future<String> Function(String, String) reply,
-) async {
-  final target = TextEditingController(text: '500 + 300');
-  addTearDown(target.dispose);
+  Future<String> Function(String, String) reply, {
+  bool failSave = false,
+}) async {
+  _ai = _FakeAiRepository(reply);
   await tester.pumpWidget(
     ProviderScope(
-      overrides: [
-        aiRepositoryProvider.overrideWithValue(_FakeAiRepository(reply)),
-      ],
-      child: MaterialApp(
-        home: Scaffold(
-          body: AiEditField(
-            target: target,
-            organizationId: 'org',
-            onBusyChanged: (_) {},
-          ),
-        ),
-      ),
+      overrides: [aiRepositoryProvider.overrideWithValue(_ai)],
+      child: const MaterialApp(home: _Host()),
     ),
   );
+  final host = tester.state<_HostState>(find.byType(_Host))
+    ..failSave = failSave;
   await tester.enterText(find.byType(TextField), 'add it up');
   await tester.pump();
   await tester.tap(find.byTooltip('Apply AI edit'));
   await tester.pumpAndSettle();
-  return target;
+  return host;
 }
 
 void main() {
@@ -87,30 +126,46 @@ void main() {
   });
 
   testWidgets('stops offering undo once the text is edited', (tester) async {
-    final target = await _pump(tester, (text, _) async => '$text = 800');
-    target.selection = const TextSelection.collapsed(offset: 0);
-    await tester.pump();
+    final host = await _pump(tester, (text, _) async => '$text = 800');
     expect(find.text('Undo'), findsOneWidget);
-    target.text = '${target.text} and more';
+    host.type('${host.text} and more');
     await tester.pump();
     expect(find.text('Undo'), findsNothing);
-    expect(target.text, '500 + 300 = 800 and more');
+    expect(host.text, '500 + 300 = 800 and more');
   });
 
   testWidgets('applies the AI edit and can undo it', (tester) async {
-    final target = await _pump(tester, (text, _) async => '$text = 800');
-    expect(target.text, '500 + 300 = 800');
+    final host = await _pump(tester, (text, _) async => '$text = 800');
+    expect(host.text, '500 + 300 = 800');
+    expect(_ai.askedForHtml, isFalse);
     await tester.tap(find.text('Undo'));
-    await tester.pump();
-    expect(target.text, '500 + 300');
+    await tester.pumpAndSettle();
+    expect(host.text, '500 + 300');
+    expect(find.text('Undo'), findsNothing);
   });
 
   testWidgets('keeps the description when the AI edit fails', (tester) async {
-    final target = await _pump(
+    final host = await _pump(
       tester,
       (_, __) async => throw const ApiException(message: 'AI is busy'),
     );
-    expect(target.text, '500 + 300');
+    expect(host.text, '500 + 300');
     expect(find.text('AI is busy'), findsOneWidget);
+  });
+
+  testWidgets('offers no undo when the edit could not be saved',
+      (tester) async {
+    final host = await _pump(tester, (_, __) async => 'new', failSave: true);
+    expect(host.text, '500 + 300');
+    expect(find.text('Undo'), findsNothing);
+  });
+
+  testWidgets('the wand formats the whole description as HTML', (tester) async {
+    final host =
+        await _pump(tester, (_, __) async => '<p><strong>x</strong></p>');
+    await tester.tap(find.byTooltip('Format description with AI'));
+    await tester.pumpAndSettle();
+    expect(_ai.askedForHtml, isTrue);
+    expect(host.text, '<p><strong>x</strong></p>');
   });
 }

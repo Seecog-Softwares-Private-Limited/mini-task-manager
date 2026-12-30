@@ -8,6 +8,8 @@ import '../../core/api/api_exception.dart';
 import '../../core/platform/clipboard_image.dart';
 import '../../core/theme/app_colors.dart';
 import '../../core/theme/app_spacing.dart';
+import '../../core/theme/icon_tones.dart';
+import '../../core/utils/html_plain_text.dart';
 import '../../data/models/subtask_completion_record.dart';
 import '../../data/models/project_member.dart';
 import '../../data/models/task.dart';
@@ -18,6 +20,7 @@ import 'attachment_preview.dart';
 import 'attachment_picker_section.dart';
 import 'kanban_providers.dart';
 import 'ai_edit_field.dart';
+import 'description_view_dialog.dart';
 import 'assignee_picker_sheet.dart';
 
 import 'subtask_completion_sheet.dart';
@@ -134,18 +137,34 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
   /// An AI edit of the description is in progress.
   bool _aiBusy = false;
 
-  /// AI is for workspace owners and admins; the server enforces the same rule.
-  bool get _canUseAi {
-    final role = ref.watch(selectedOrgProvider)?.myRole?.toLowerCase();
-    return role == 'owner' || role == 'admin';
+  final _aiFieldKey = GlobalKey<AiEditFieldState>();
+
+  /// The description's original HTML, if it has formatting. The text box holds
+  /// its plain text, and the HTML is kept until that text is changed.
+  String? _richDescription;
+  bool _editingRichText = false;
+
+  bool get _hasRichDescription =>
+      _richDescription != null &&
+      _descriptionController.text == htmlToEditableText(_richDescription);
+
+  /// Description to save, including unsaved edits.
+  String get _description =>
+      _hasRichDescription ? _richDescription! : _descriptionController.text;
+
+  void _setDescription(String value) {
+    final rich = containsHtmlTags(value);
+    _richDescription = rich ? value : null;
+    _editingRichText = false;
+    _descriptionController.text = rich ? htmlToEditableText(value) : value;
   }
 
   @override
   void initState() {
     super.initState();
     _titleController = TextEditingController(text: widget.subtask.title);
-    _descriptionController =
-        TextEditingController(text: widget.subtask.description ?? '');
+    _descriptionController = TextEditingController();
+    _setDescription(widget.subtask.description ?? '');
     _descriptionFocus = FocusNode();
     _status = _resolveSubtaskStatus(widget.subtask);
     _priority = (widget.subtask.priority ?? 'MEDIUM').toUpperCase();
@@ -422,7 +441,7 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
 
   bool get _isDirty {
     final title = _titleController.text.trim();
-    final description = _descriptionController.text;
+    final description = _description;
     return title != widget.subtask.title.trim() ||
         description != (widget.subtask.description ?? '') ||
         _status != _resolveSubtaskStatus(widget.subtask) ||
@@ -466,7 +485,7 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
     if (widget.saving || _aiBusy) return;
     setState(() {
       _titleController.text = widget.subtask.title;
-      _descriptionController.text = widget.subtask.description ?? '';
+      _setDescription(widget.subtask.description ?? '');
       _status = _resolveSubtaskStatus(widget.subtask);
       _priority = (widget.subtask.priority ?? 'MEDIUM').toUpperCase();
       _dueDate = widget.subtask.dueDate;
@@ -514,9 +533,7 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
           title: _titleController.text.trim().isEmpty
               ? widget.subtask.title
               : _titleController.text.trim(),
-          description: _descriptionController.text.trim().isEmpty
-              ? null
-              : _descriptionController.text,
+          description: _description.trim().isEmpty ? null : _description,
           status: 'DONE',
           completed: true,
           priority: _priority,
@@ -621,9 +638,7 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
     widget.onSave(
       widget.subtask.copyWith(
         title: title,
-        description: _descriptionController.text.trim().isEmpty
-            ? null
-            : _descriptionController.text,
+        description: _description.trim().isEmpty ? null : _description,
         status: widget.templateMode ? 'TODO' : _status,
         completed: completed,
         priority: _priority,
@@ -715,9 +730,7 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
     widget.onSave(
       widget.subtask.copyWith(
         title: title,
-        description: _descriptionController.text.trim().isEmpty
-            ? null
-            : _descriptionController.text,
+        description: _description.trim().isEmpty ? null : _description,
         status: 'DONE',
         completed: true,
         priority: _priority,
@@ -922,7 +935,8 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
               onPressed: widget.saving || _uploadingAttachment
                   ? null
                   : () => setState(() => _proofPickerOpen = true),
-              icon: const Icon(Icons.add_a_photo_outlined, size: 18),
+              icon: const ToneIcon(Icons.add_a_photo_outlined,
+                  tone: IconTone.sky),
               label: const Text('Attach proof'),
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(vertical: 12),
@@ -1045,6 +1059,7 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
       return _buildDailyRunPanel(context);
     }
 
+    final canUseAi = ref.watch(canUseAiProvider);
     final dueDate = _parseDueDate(_dueDate);
     final dueBounds = _subtaskDueBounds();
     final priority = _findPriority(_priority);
@@ -1103,38 +1118,77 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
                 onChanged: (_) => setState(() {}),
               ),
               const SizedBox(height: AppSpacing.sm),
-              Text(
-                'Description',
-                style: Theme.of(context).textTheme.bodySmall?.copyWith(
-                      color: AppColors.textMuted,
-                      fontWeight: FontWeight.w600,
+              Row(
+                children: [
+                  Expanded(
+                    child: Text(
+                      'Description',
+                      style: Theme.of(context).textTheme.bodySmall?.copyWith(
+                            color: AppColors.textMuted,
+                            fontWeight: FontWeight.w600,
+                          ),
                     ),
+                  ),
+                  if (canUseAi)
+                    FormatDescriptionButton(
+                      fieldKey: _aiFieldKey,
+                      value: _description,
+                      busy: _aiBusy,
+                      enabled: !widget.saving,
+                    ),
+                  DescriptionViewButton(
+                    kind: 'Subtask',
+                    title: _titleController.text,
+                    value: _description,
+                  ),
+                ],
               ),
-              const SizedBox(height: AppSpacing.xs),
-              TextField(
-                controller: _descriptionController,
-                focusNode: _descriptionFocus,
-                enabled: !widget.saving && !_aiBusy,
-                minLines: 2,
-                maxLines: 5,
-                scrollPadding: EdgeInsets.zero,
-                decoration: InputDecoration(
-                  hintText: ClipboardImagePaste.isSupported
-                      ? 'Optional details — paste a screenshot to attach'
-                      : 'Optional details (not the comment thread)',
-                  alignLabelWithHint: true,
-                  border: OutlineInputBorder(
-                    borderRadius: BorderRadius.circular(12),
+              const SizedBox(height: AppSpacing.xxs),
+              if (_hasRichDescription && !_editingRichText)
+                FormattedDescriptionBox(
+                  value: _richDescription!,
+                  onEdit: widget.saving || _aiBusy
+                      ? null
+                      : () {
+                          setState(() => _editingRichText = true);
+                          WidgetsBinding.instance.addPostFrameCallback((_) {
+                            if (mounted) _descriptionFocus.requestFocus();
+                          });
+                        },
+                )
+              else
+                TextField(
+                  controller: _descriptionController,
+                  focusNode: _descriptionFocus,
+                  enabled: !widget.saving && !_aiBusy,
+                  minLines: 2,
+                  maxLines: 5,
+                  scrollPadding: EdgeInsets.zero,
+                  onChanged: (_) => setState(() {}),
+                  decoration: InputDecoration(
+                    hintText: ClipboardImagePaste.isSupported
+                        ? 'Optional details — paste a screenshot to attach'
+                        : 'Optional details (not the comment thread)',
+                    alignLabelWithHint: true,
+                    border: OutlineInputBorder(
+                      borderRadius: BorderRadius.circular(12),
+                    ),
                   ),
                 ),
-              ),
-              if (_canUseAi) ...[
+              if (_richDescription != null &&
+                  (_editingRichText || !_hasRichDescription))
+                const RichTextLossHint(),
+              if (canUseAi) ...[
                 const SizedBox(height: AppSpacing.sm),
                 AiEditField(
-                  key: ValueKey('ai-edit-${widget.subtask.id}'),
-                  target: _descriptionController,
+                  key: _aiFieldKey,
+                  value: _description,
                   organizationId: widget.organizationId,
                   enabled: !widget.saving,
+                  onChanged: (text) async {
+                    setState(() => _setDescription(text));
+                    return _description;
+                  },
                   onBusyChanged: (busy) => setState(() => _aiBusy = busy),
                 ),
               ],
@@ -1281,7 +1335,8 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
                       child: _SubtaskDropdown<String>(
                         label: 'Status',
                         value: _status,
-                        enabled: !widget.saving && !_aiBusy &&
+                        enabled: !widget.saving &&
+                            !_aiBusy &&
                             (widget.canComplete || _status == 'DONE'),
                         items: _subtaskStatuses
                             .map(
@@ -1347,7 +1402,8 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
                     Expanded(
                       child: OutlinedButton.icon(
                         onPressed: widget.saving ? null : _pickDueTime,
-                        icon: const Icon(Icons.schedule_rounded, size: 18),
+                        icon: const ToneIcon(Icons.schedule_rounded,
+                            tone: IconTone.blue),
                         label: Text(
                           _dueTime == null
                               ? 'Due time'
@@ -1374,8 +1430,8 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
                                     color: AppColors.danger, width: 1.2),
                               )
                             : null,
-                        icon:
-                            const Icon(Icons.calendar_today_rounded, size: 18),
+                        icon: const ToneIcon(Icons.calendar_today_rounded,
+                            tone: IconTone.blue),
                         label: Text(
                           dueDate == null
                               ? 'Due date *'
@@ -1394,7 +1450,8 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
                                     color: AppColors.danger, width: 1.2),
                               )
                             : null,
-                        icon: const Icon(Icons.schedule_rounded, size: 18),
+                        icon: const ToneIcon(Icons.schedule_rounded,
+                            tone: IconTone.blue),
                         label: Text(
                           _dueTime == null
                               ? 'Time *'
@@ -1414,7 +1471,8 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
                     child: Row(
                       mainAxisSize: MainAxisSize.min,
                       children: [
-                        const Icon(Icons.person_add_alt_1_rounded, size: 18),
+                        const ToneIcon(Icons.person_add_alt_1_rounded,
+                            tone: IconTone.emerald),
                         if (assigneeCount > 0) ...[
                           const SizedBox(width: 6),
                           Text('$assigneeCount'),
@@ -1574,7 +1632,8 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
             alignment: Alignment.centerLeft,
             child: TextButton.icon(
               onPressed: widget.saving ? null : widget.onMove,
-              icon: const Icon(Icons.drive_file_move_outlined, size: 18),
+              icon: const ToneIcon(Icons.drive_file_move_outlined,
+                  tone: IconTone.blue),
               label: const Text('Move to another task'),
             ),
           ),
@@ -1605,9 +1664,8 @@ class _SubtaskDetailPanelState extends ConsumerState<SubtaskDetailPanel> {
               ),
             const SizedBox(width: AppSpacing.sm),
             OutlinedButton(
-              onPressed: widget.saving || _aiBusy || !_isDirty
-                  ? null
-                  : _handleReset,
+              onPressed:
+                  widget.saving || _aiBusy || !_isDirty ? null : _handleReset,
               style: OutlinedButton.styleFrom(
                 padding: const EdgeInsets.symmetric(
                   horizontal: 14,

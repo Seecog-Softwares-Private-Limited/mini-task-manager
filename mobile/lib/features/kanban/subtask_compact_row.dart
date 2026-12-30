@@ -4,6 +4,7 @@ import 'package:intl/intl.dart';
 
 import '../../core/api/api_client.dart';
 import '../../core/theme/app_colors.dart';
+import '../../core/theme/icon_tones.dart';
 import '../../core/theme/app_spacing.dart';
 import '../../data/models/login_response.dart';
 import '../../data/models/project_member.dart';
@@ -373,10 +374,10 @@ class _AssigneeChip extends StatelessWidget {
                   ),
                   color: AppColors.surface,
                 ),
-                child: const Icon(
+                child: const ToneIcon(
                   Icons.person_add_alt_1_rounded,
+                  tone: IconTone.emerald,
                   size: 14,
-                  color: AppColors.textMuted,
                 ),
               )
             : members.length == 1

@@ -11,6 +11,7 @@ import '../../shared/widgets/app_widgets.dart';
 import '../../shared/widgets/workspace_avatar.dart';
 import '../auth/session_controller.dart';
 import '../kanban/kanban_providers.dart';
+import '../kanban/pinned_tasks_provider.dart';
 import '../kanban/project_board_screen.dart';
 import '../kanban/project_switcher.dart';
 import '../projects/create_project_sheet.dart';
@@ -233,6 +234,7 @@ class _TasksFilterBar extends ConsumerWidget {
     final id = selectedProjectId;
     if (id != null && id.isNotEmpty) {
       ref.invalidate(projectBoardProvider(id));
+      ref.invalidate(pinnedTasksProvider(id));
     }
     ref.invalidate(projectsProvider);
     final tab = ref.read(tasksContentTabProvider);

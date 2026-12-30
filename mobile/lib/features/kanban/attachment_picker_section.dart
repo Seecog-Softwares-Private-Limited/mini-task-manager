@@ -6,6 +6,7 @@ import '../../core/platform/clipboard_image.dart';
 import '../../core/utils/client_id.dart';
 import '../../data/models/pending_attachment.dart';
 import '../../shared/voice_dictation/voice_note_recorder_sheet.dart';
+import '../../core/theme/icon_tones.dart';
 import 'attachment_file_meta.dart';
 
 typedef AttachmentPick = Future<List<PendingAttachment>> Function();
@@ -287,7 +288,8 @@ class AttachmentPickerSection extends StatelessWidget {
                 label: 'Camera',
                 onTap: disabled
                     ? null
-                    : () => _addAttachments(AttachmentPickerUtils.capturePhotos),
+                    : () =>
+                        _addAttachments(AttachmentPickerUtils.capturePhotos),
               ),
             ),
             const SizedBox(width: 8),
@@ -347,7 +349,8 @@ class AttachmentPickerSection extends StatelessWidget {
                     ? null
                     : () {
                         final isAudio =
-                            file.mimeType?.toLowerCase().startsWith('audio/') == true ||
+                            file.mimeType?.toLowerCase().startsWith('audio/') ==
+                                    true ||
                                 file.fileName.toLowerCase().contains('voice-');
                         if (!isAudio || file.bytes == null) return;
                         showPendingVoiceNotePlayerDialog(
@@ -359,7 +362,8 @@ class AttachmentPickerSection extends StatelessWidget {
                                 .where((a) => a.clientId != file.clientId)
                                 .toList();
                             onChanged(without);
-                            final picked = await showVoiceNoteRecorderSheet(context);
+                            final picked =
+                                await showVoiceNoteRecorderSheet(context);
                             if (picked == null) return;
                             onChanged([...without, picked]);
                           },
@@ -386,6 +390,13 @@ class _ActionChip extends StatelessWidget {
   final String label;
   final VoidCallback? onTap;
 
+  static final _tones = {
+    Icons.photo_camera_rounded: IconTone.sky,
+    Icons.attach_file_rounded: IconTone.indigo,
+    Icons.photo_library_rounded: IconTone.fuchsia,
+    Icons.mic_rounded: IconTone.rose,
+  };
+
   @override
   Widget build(BuildContext context) {
     return SizedBox(
@@ -406,7 +417,8 @@ class _ActionChip extends StatelessWidget {
           mainAxisAlignment: MainAxisAlignment.center,
           mainAxisSize: MainAxisSize.min,
           children: [
-            Icon(icon, size: 18),
+            ToneIcon(icon,
+                tone: _tones[icon] ?? IconTone.indigo, enabled: onTap != null),
             const SizedBox(width: 6),
             Text(
               label,
@@ -444,7 +456,10 @@ class _AttachmentRow extends StatelessWidget {
         fileName.toLowerCase().startsWith('voice-');
 
     return Material(
-      color: Theme.of(context).colorScheme.surfaceContainerHighest.withValues(alpha: 0.35),
+      color: Theme.of(context)
+          .colorScheme
+          .surfaceContainerHighest
+          .withValues(alpha: 0.35),
       borderRadius: BorderRadius.circular(10),
       child: InkWell(
         onTap: isAudio ? onTap : null,
@@ -453,12 +468,15 @@ class _AttachmentRow extends StatelessWidget {
           padding: const EdgeInsets.symmetric(horizontal: 10, vertical: 8),
           decoration: BoxDecoration(
             borderRadius: BorderRadius.circular(10),
-            border: Border.all(color: Theme.of(context).dividerColor.withValues(alpha: 0.5)),
+            border: Border.all(
+                color: Theme.of(context).dividerColor.withValues(alpha: 0.5)),
           ),
           child: Row(
             children: [
               Icon(
-                isAudio ? Icons.play_circle_filled_rounded : Icons.insert_drive_file_rounded,
+                isAudio
+                    ? Icons.play_circle_filled_rounded
+                    : Icons.insert_drive_file_rounded,
                 size: 18,
                 color: isAudio ? Theme.of(context).colorScheme.primary : null,
               ),
@@ -475,7 +493,8 @@ class _AttachmentRow extends StatelessWidget {
                 IconButton(
                   visualDensity: VisualDensity.compact,
                   padding: EdgeInsets.zero,
-                  constraints: const BoxConstraints(minWidth: 32, minHeight: 32),
+                  constraints:
+                      const BoxConstraints(minWidth: 32, minHeight: 32),
                   icon: const Icon(Icons.close_rounded, size: 18),
                   onPressed: onRemove,
                 ),

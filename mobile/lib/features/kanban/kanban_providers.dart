@@ -35,7 +35,25 @@ class ProjectBoardData {
   int countForStatus(String statusId) {
     return _tasksByStatus[statusId]?.length ?? 0;
   }
+
+  /// Same board with just the given tasks, in the same order.
+  ProjectBoardData only(Set<String> taskIds) {
+    List<Task> keep(List<Task> all) =>
+        all.where((task) => taskIds.contains(task.id)).toList();
+    return ProjectBoardData(
+      statuses: statuses,
+      tasks: keep(tasks),
+      projectName: projectName,
+      tasksByStatus: _tasksByStatus.map((id, all) => MapEntry(id, keep(all))),
+      overdueCount:
+          keep(tasks).where((task) => _isTaskOverdue(task.dueDate)).length,
+    );
+  }
 }
+
+bool isDoneStatus(WorkflowStatus status) =>
+    _normalizeStatusType(status.type, status.name) == 'done' ||
+    status.name.trim().toLowerCase() == 'done';
 
 final tasksRepositoryProvider = Provider<TasksRepository>((ref) {
   return TasksRepository(apiClient: ref.watch(apiClientProvider));

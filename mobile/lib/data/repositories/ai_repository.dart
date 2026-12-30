@@ -100,17 +100,20 @@ class AiRepository {
 
   /// Applies [instruction] to [text] and returns the full updated text.
   /// Descriptions written on web are HTML, so those keep their formatting.
+  /// Pass [asHtml] to get formatting for a plain text description too.
   Future<String> editText({
     required String organizationId,
     required String text,
     required String instruction,
+    bool asHtml = false,
   }) async {
+    final isHtml = containsHtmlTags(text);
     try {
       final response = await _api.dio.post<Map<String, dynamic>>(
         '/ai/edit-text',
         data: {
-          'text': text,
-          'format': containsHtmlTags(text) ? 'html' : 'plain',
+          'text': asHtml && !isHtml ? plainTextToHtml(text) : text,
+          'format': asHtml || isHtml ? 'html' : 'plain',
           'instruction': instruction,
         },
         options: _api.withOrgHeader(
@@ -122,6 +125,10 @@ class AiRepository {
       final edited = response.data?['text'];
       if (edited is! String) {
         throw const ApiException(message: 'AI edit failed. Please try again.');
+      }
+      // Without tags it would be shown as plain text, so drop the HTML escapes.
+      if ((asHtml || isHtml) && !containsHtmlTags(edited)) {
+        return htmlToEditableText(edited);
       }
       return edited;
     } on DioException catch (error) {
