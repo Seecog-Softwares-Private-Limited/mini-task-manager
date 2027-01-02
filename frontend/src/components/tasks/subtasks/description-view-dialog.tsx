@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Eye, FileText, Loader2, Pencil } from "lucide-react";
+import { CheckCircle2, Eye, FileText, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -39,6 +39,9 @@ const CONTENT_CLASS = cn(
   "[&_td]:border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:bg-muted/50 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold",
   "[&_hr]:my-5 [&_img]:my-3 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-lg"
 );
+
+/** How long "Saved" stays in the header. */
+const SAVED_MS = 4000;
 
 /** What the popup hands to the editor it shows. */
 export interface DescriptionDialogEditorProps {
@@ -89,6 +92,7 @@ export function DescriptionViewDialog({
   const [editing, setEditing] = React.useState(false);
   const [html, setHtml] = React.useState("");
   const [saving, setSaving] = React.useState(false);
+  const [saved, setSaved] = React.useState(false);
   const [aiBusy, setAiBusy] = React.useState(false);
   const aiEditRef = React.useRef<AiEditFieldHandle>(null);
   const [discardOpen, setDiscardOpen] = React.useState(false);
@@ -112,7 +116,14 @@ export function DescriptionViewDialog({
     window.open(link.href, "_blank", "noopener,noreferrer");
   };
 
+  React.useEffect(() => {
+    if (!saved) return;
+    const timer = setTimeout(() => setSaved(false), SAVED_MS);
+    return () => clearTimeout(timer);
+  }, [saved]);
+
   const startEditing = () => {
+    setSaved(false);
     const initial = toEditorHtml(value);
     baselineRef.current = initial;
     setHtml(initial);
@@ -149,6 +160,7 @@ export function DescriptionViewDialog({
       return;
     }
     setOpen(nextOpen);
+    setSaved(false);
     if (nextOpen && isEmpty && canEdit) startEditing();
   };
 
@@ -162,7 +174,8 @@ export function DescriptionViewDialog({
     setSaving(true);
     try {
       await onSave(next);
-      stopEditing(!next);
+      stopEditing(false);
+      setSaved(true);
     } catch {
       // Reported by the caller. Stay in edit mode so nothing typed is lost.
     } finally {
@@ -184,14 +197,7 @@ export function DescriptionViewDialog({
         disabled={saving || aiBusy}
         onClick={() => void save()}
       >
-        {saving ? (
-          <>
-            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />
-            Saving…
-          </>
-        ) : (
-          "Save"
-        )}
+        Save
       </Button>
     </>
   );
@@ -215,7 +221,8 @@ export function DescriptionViewDialog({
         data-description-view
         onInteractOutside={(event) => {
           // A stray click must not end an edit; the editor's menus also render outside the popup.
-          if (editing) event.preventDefault();
+          const onErrorBanner = (event.target as Element | null)?.closest?.("[data-error-banner]");
+          if (editing || onErrorBanner) event.preventDefault();
         }}
         onEscapeKeyDown={(event) => {
           if (!editing) return;
@@ -227,6 +234,8 @@ export function DescriptionViewDialog({
           "flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl p-0 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-1/2 data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-1/2 sm:rounded-2xl",
           // On desktop it is a full page, to leave room for writing.
           "lg:left-0 lg:top-0 lg:h-dvh lg:max-h-none lg:w-screen lg:max-w-none lg:translate-x-0 lg:translate-y-0 lg:rounded-none lg:border-0",
+          // Makes room for the error banner, which would cover the Save button.
+          "lg:[body:has([data-error-banner])_&]:top-[2.875rem] lg:[body:has([data-error-banner])_&]:h-[calc(100dvh-2.875rem)]",
           "lg:data-[state=closed]:slide-out-to-left-0 lg:data-[state=closed]:slide-out-to-top-0 lg:data-[state=open]:slide-in-from-left-0 lg:data-[state=open]:slide-in-from-top-0"
         )}
         overlayClassName="bg-slate-950/60 backdrop-blur-sm"
@@ -244,6 +253,19 @@ export function DescriptionViewDialog({
             <DialogTitle className="mt-0.5 line-clamp-2 break-words text-lg leading-snug">
               {title.trim() || `Untitled ${kind.toLowerCase()}`}
             </DialogTitle>
+          </div>
+          <div role="status" className="shrink-0 text-sm font-medium">
+            {saving ? (
+              <span className="flex items-center gap-1.5 text-muted-foreground">
+                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
+                <span className="sr-only sm:not-sr-only">Saving…</span>
+              </span>
+            ) : saved ? (
+              <span className="flex items-center gap-1.5 text-emerald-600 duration-200 animate-in fade-in-0 zoom-in-95 dark:text-emerald-400">
+                <CheckCircle2 className="h-5 w-5" aria-hidden />
+                <span className="sr-only sm:not-sr-only">Saved</span>
+              </span>
+            ) : null}
           </div>
           {canEdit && !editing ? (
             <Button
@@ -310,7 +332,9 @@ export function DescriptionViewDialog({
               aria-label="Full description"
             >
               <div className="lg:mx-auto lg:max-w-[54rem]">
-                {isHtml ? (
+                {isEmpty ? (
+                  <p className="text-[15px] italic text-muted-foreground">No description yet</p>
+                ) : isHtml ? (
                   <div
                     className={CONTENT_CLASS}
                     onClick={openLinkInNewTab}

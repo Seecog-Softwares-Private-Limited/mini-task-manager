@@ -11,7 +11,9 @@ export function ErrorBanner5xx() {
   return (
     <div
       role="alert"
-      className="fixed left-0 right-0 top-0 z-[100] flex items-center justify-center gap-3 border-b border-destructive/30 bg-gradient-to-r from-destructive/10 via-destructive/5 to-destructive/10 px-4 py-3 text-sm backdrop-blur-sm"
+      data-error-banner
+      // Stays clickable while a popup turns off clicks on the page.
+      className="pointer-events-auto fixed left-0 right-0 top-0 z-[100] flex items-center justify-center gap-3 border-b border-destructive/30 bg-gradient-to-r from-destructive/10 via-destructive/5 to-destructive/10 px-4 py-3 text-sm backdrop-blur-sm"
     >
       <AlertTriangle className="h-4 w-4 text-destructive shrink-0" />
       <span>

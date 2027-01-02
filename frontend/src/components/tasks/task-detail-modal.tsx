@@ -802,6 +802,9 @@ export function TaskDetailModal({
     return map;
   }, [activityLogs, checklist, orgMembers]);
 
+  /** The description popup shows its own "Saved", so its saves skip the toast. */
+  const savingFromPopupRef = React.useRef(false);
+
   const updateMutation = useMutation({
     mutationFn: (payload: Parameters<typeof updateTask>[1]) => {
       const keys = Object.keys(payload);
@@ -841,7 +844,7 @@ export function TaskDetailModal({
       queryClient.setQueryData(["task", taskId], updated);
       syncTaskIntoListCache(updated);
       onTaskUpdated?.(updated);
-      toast({ title: "Task updated", variant: "success" });
+      if (!savingFromPopupRef.current) toast({ title: "Task updated", variant: "success" });
 
       const prevType = statuses.find((s) => s.id === ctx?.previous?.statusId)?.type;
       const nextType = statuses.find((s) => s.id === updated.statusId)?.type;
@@ -1227,9 +1230,8 @@ export function TaskDetailModal({
       await updateSubtasksMutation.mutateAsync(
         checklist.map((item) => (item.id === subtaskId ? { ...item, description, updatedAt } : item))
       );
-      toast({ title: "Description saved", variant: "success" });
     },
-    [checklist, updateSubtasksMutation, toast]
+    [checklist, updateSubtasksMutation]
   );
 
   const confirmRemoveSubtask = React.useCallback(() => {
@@ -1326,7 +1328,12 @@ export function TaskDetailModal({
 
   /** Save from the description popup. Also ends an inline edit, whose text the popup started from. */
   const saveDescriptionFromPopup = async (html: string) => {
-    await updateMutation.mutateAsync({ description: html });
+    savingFromPopupRef.current = true;
+    try {
+      await updateMutation.mutateAsync({ description: html });
+    } finally {
+      savingFromPopupRef.current = false;
+    }
     setEditingDescription(html);
     setIsEditingDescription(false);
   };
