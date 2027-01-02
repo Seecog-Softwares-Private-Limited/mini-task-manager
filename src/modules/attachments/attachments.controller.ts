@@ -5,6 +5,7 @@ import {
   Delete,
   Get,
   Headers,
+  HttpCode,
   Param,
   Post,
   Query,
@@ -12,9 +13,7 @@ import {
   StreamableFile,
   UploadedFile,
   UseGuards,
-  UseInterceptors,
 } from '@nestjs/common';
-import { FileInterceptor } from '@nestjs/platform-express';
 import { SkipThrottle } from '@nestjs/throttler';
 import { createReadStream } from 'fs';
 import type { Response } from 'express';
@@ -23,19 +22,13 @@ import { TenantGuard } from '../auth/guards/tenant.guard';
 import { TenantId } from '../../common/decorators/tenant.decorator';
 import { CurrentUserId } from '../../common/decorators/current-user.decorator';
 import { Public } from '../../common/decorators/public.decorator';
+import { AttachmentUpload, UploadedAttachmentFile } from '../../common/attachment-files/attachment-upload';
+import { sendLinkedFile } from '../../common/attachment-files/file-link';
 import { AttachmentsService } from './attachments.service';
 import { AttachmentResponseDto } from './dto/attachment-response.dto';
+import { CheckUploadDto } from './dto/check-upload.dto';
 import { MirrorBlobDto } from './dto/mirror-blob.dto';
 import type { AttachmentEntityType } from './entities/attachment.entity';
-
-interface MulterFile {
-  fieldname: string;
-  originalname: string;
-  encoding: string;
-  mimetype: string;
-  size: number;
-  buffer: Buffer;
-}
 
 @Controller('attachments')
 @SkipThrottle({ auth: true })
@@ -75,12 +68,43 @@ export class AttachmentsController {
     return this.attachmentsService.provideMirroredUpload(secret, storageKey);
   }
 
+  @Post('check-upload')
+  @HttpCode(200)
+  async checkUpload(
+    @TenantId() tenantId: string,
+    @CurrentUserId() userId: string,
+    @Body() body: CheckUploadDto,
+  ): Promise<{ ok: true }> {
+    await this.attachmentsService.checkUpload(userId, tenantId, body.fileSize);
+    return { ok: true };
+  }
+
+  /** Opens a file with a link from `:id/link`; the token in it is the permission. */
+  @Public()
+  @Get('file/:token')
+  @SkipThrottle({ default: true, auth: true })
+  async linkedFile(
+    @Param('token') token: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
+  ): Promise<void> {
+    await sendLinkedFile(res, await this.attachmentsService.getLinkedFile(token), !!download);
+  }
+
+  @Get(':id/link')
+  async createFileLink(
+    @Param('id') id: string,
+    @TenantId() tenantId: string,
+  ): Promise<{ path: string }> {
+    return this.attachmentsService.createFileLink(id, tenantId);
+  }
+
   @Post('upload')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
+  @AttachmentUpload()
   async upload(
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
-    @UploadedFile() file: MulterFile | undefined,
+    @UploadedFile() file: UploadedAttachmentFile | undefined,
     @Body('entityType') entityType: string,
     @Body('entityId') entityId: string,
     @Body('taskId') taskId?: string,

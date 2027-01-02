@@ -1,4 +1,5 @@
-import { toAxiosUploadProgress, type UploadProgressHandler } from "@/lib/attachment-upload";
+import type { UploadProgressHandler } from "@/lib/attachment-upload";
+import { downloadFile, postAttachment } from "@/services/api/attachment-transfer.api";
 import { apiClient } from "@/services/api/client";
 import { config } from "@/config/env";
 import { ensurePreviewBlob, formatAttachmentDisplayName, inferMimeTypeFromFileName } from "@/lib/attachment-file-meta";
@@ -83,10 +84,9 @@ export async function uploadAttachment(
 ): Promise<TaskAttachment> {
   const form = new FormData();
   form.append("file", file);
-  const { data } = await apiClient.post<TaskAttachmentResponse>(`/tasks/${taskId}/attachments`, form, {
-    onUploadProgress: toAxiosUploadProgress(onProgress),
-  });
-  return toAttachment(data);
+  return toAttachment(
+    await postAttachment<TaskAttachmentResponse>(`/tasks/${taskId}/attachments`, form, file, onProgress)
+  );
 }
 
 export async function deleteAttachment(
@@ -101,13 +101,5 @@ export async function downloadAttachment(
   attachmentId: string,
   fileName: string
 ): Promise<void> {
-  const { data } = await apiClient.get(`/tasks/attachments/${attachmentId}/file`, {
-    responseType: "blob",
-  });
-  const url = URL.createObjectURL(data as Blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName || "download";
-  a.click();
-  URL.revokeObjectURL(url);
+  await downloadFile(`/tasks/attachments/${attachmentId}`, fileName);
 }

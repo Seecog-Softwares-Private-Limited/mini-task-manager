@@ -1,8 +1,8 @@
 import type { AxiosProgressEvent } from "axios";
 import { formatFileSize } from "@/lib/attachment-file-meta";
 
-/** The server refuses larger files; matches MAX_FILE_SIZE in the API. */
-export const MAX_ATTACHMENT_BYTES = 10 * 1024 * 1024;
+/** The server refuses larger files; matches MAX_ATTACHMENT_BYTES in the API. */
+export const MAX_ATTACHMENT_BYTES = 500 * 1024 * 1024;
 
 /** Share of the file sent so far, from 0 to 1. */
 export type UploadProgressHandler = (fraction: number) => void;
@@ -22,6 +22,6 @@ export function splitOversizedFiles(files: File[]): { accepted: File[]; message:
   const names = tooLarge.map((file) => `${file.name} (${formatFileSize(file.size)})`).join(", ");
   return {
     accepted,
-    message: `${names}. The limit is ${formatFileSize(MAX_ATTACHMENT_BYTES)} per file.`,
+    message: `${names}. The limit is ${MAX_ATTACHMENT_BYTES / (1024 * 1024)} MB per file.`,
   };
 }

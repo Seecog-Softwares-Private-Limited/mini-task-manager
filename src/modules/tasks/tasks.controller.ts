@@ -9,17 +9,19 @@ import {
   Param,
   Query,
   Req,
+  Res,
   UseGuards,
-  UseInterceptors,
   StreamableFile,
   UploadedFile,
   Logger,
   NotFoundException,
 } from '@nestjs/common';
-import type { Request } from 'express';
-import { FileInterceptor } from '@nestjs/platform-express';
+import type { Request, Response } from 'express';
 import { SkipThrottle } from '@nestjs/throttler';
 import { createReadStream } from 'fs';
+import { AttachmentUpload, UploadedAttachmentFile } from '../../common/attachment-files/attachment-upload';
+import { sendLinkedFile } from '../../common/attachment-files/file-link';
+import { Public } from '../../common/decorators/public.decorator';
 import { TasksService } from './tasks.service';
 import { UsersService } from '../users/users.service';
 import { ProjectsService } from '../projects/projects.service';
@@ -45,15 +47,6 @@ import { TaskAttachmentResponseDto } from './dto/task-attachment-response.dto';
 import { TaskCommentEntity } from './entities/task-comment.entity';
 import { SubtaskCommentEntity } from './entities/subtask-comment.entity';
 import { TaskEntity } from './entities/task.entity';
-
-interface MulterFile {
-  fieldname: string;
-  originalname: string;
-  encoding: string;
-  mimetype: string;
-  size: number;
-  buffer: Buffer;
-}
 
 interface SubtaskCommentResponse {
   id: string;
@@ -180,6 +173,26 @@ export class TasksController {
     });
   }
 
+  /** Opens a file with a link from `attachments/:attachmentId/link`; the token in it is the permission. */
+  @Public()
+  @Get('attachments/file/:token')
+  @SkipThrottle({ default: true, auth: true })
+  async getLinkedAttachmentFile(
+    @Param('token') token: string,
+    @Query('download') download: string | undefined,
+    @Res() res: Response,
+  ): Promise<void> {
+    await sendLinkedFile(res, await this.tasksService.getLinkedAttachmentFile(token), !!download);
+  }
+
+  @Get('attachments/:attachmentId/link')
+  async createAttachmentFileLink(
+    @Param('attachmentId') attachmentId: string,
+    @TenantId() tenantId: string,
+  ): Promise<{ path: string }> {
+    return this.tasksService.createAttachmentFileLink(attachmentId, tenantId);
+  }
+
   @Get('attachments/:attachmentId/preview-rendered')
   @SkipThrottle({ default: true, auth: true })
   async getAttachmentRenderedPreview(
@@ -206,13 +219,13 @@ export class TasksController {
   @UseGuards(RolesGuard)
   @Roles('owner', 'admin')
   @Post(':id/attachments')
-  @UseInterceptors(FileInterceptor('file', { limits: { fileSize: 10 * 1024 * 1024 } }))
+  @AttachmentUpload()
   async uploadAttachment(
     @Param('id') taskId: string,
     @TenantId() tenantId: string,
     @CurrentUserId() userId: string,
     @Req() req: Request & { user?: { orgRole?: string } },
-    @UploadedFile() file: MulterFile | undefined,
+    @UploadedFile() file: UploadedAttachmentFile | undefined,
   ) {
     if (!file) throw new BadRequestException('File is required');
     const task = await this.tasksService.findByIdInOrganization(taskId, tenantId);

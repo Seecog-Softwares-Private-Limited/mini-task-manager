@@ -6,6 +6,7 @@ import {
   Injectable,
   Logger,
   NotFoundException,
+  OnModuleInit,
 } from '@nestjs/common';
 import { ConfigService } from '@nestjs/config';
 import * as fs from 'fs/promises';
@@ -13,6 +14,15 @@ import * as path from 'path';
 import { Configuration } from '../../config/configuration';
 import { generateUuid } from '../../common/utils/uuid.util';
 import { findExistingUploadPath } from '../../common/utils/upload-path.util';
+import {
+  MAX_IN_MEMORY_BYTES,
+  UploadedAttachmentFile,
+  assertAttachmentSize,
+  assertDiskSpace,
+  keepUploadedFile,
+  removeStaleUploads,
+} from '../../common/attachment-files/attachment-upload';
+import { createFileLinkToken, readFileLinkToken } from '../../common/attachment-files/file-link';
 import { resolveAttachmentDisplayName } from '../../common/utils/attachment-display-name.util';
 import { TasksRepository } from '../tasks/repositories/tasks.repository';
 import { SubtaskCommentsRepository } from '../tasks/repositories/subtask-comments.repository';
@@ -25,8 +35,6 @@ import {
 } from '../../common/utils/office-document-preview.util';
 import { AttachmentEntity, AttachmentEntityType } from './entities/attachment.entity';
 import { AttachmentsRepository } from './repositories/attachments.repository';
-
-const MAX_FILE_SIZE = 10 * 1024 * 1024;
 
 function sanitizeFileName(name: string): string {
   return name.replace(/[^a-zA-Z0-9._-]/g, '_').slice(0, 200) || 'file';
@@ -111,7 +119,7 @@ function isPreviewableMime(
 }
 
 @Injectable()
-export class AttachmentsService {
+export class AttachmentsService implements OnModuleInit {
   private readonly logger = new Logger(AttachmentsService.name);
 
   constructor(
@@ -122,6 +130,12 @@ export class AttachmentsService {
     private readonly usageService: UsageService,
     private readonly planLimitService: PlanLimitService,
   ) {}
+
+  onModuleInit(): void {
+    removeStaleUploads().catch((err) =>
+      this.logger.warn(`Could not clear unfinished uploads: ${err}`),
+    );
+  }
 
   async findByEntity(
     entityType: AttachmentEntityType,
@@ -150,11 +164,11 @@ export class AttachmentsService {
     entityId: string,
     organizationId: string,
     userId: string,
-    file: { originalname?: string; mimetype?: string; size: number; buffer: Buffer },
+    file: UploadedAttachmentFile,
     taskIdHint?: string,
   ): Promise<AttachmentEntity> {
     if (!file) throw new BadRequestException('File is required');
-    if (file.size > MAX_FILE_SIZE) throw new ForbiddenException('File too large (max 10MB)');
+    assertAttachmentSize(file.size);
     if (!isAllowedMime(file.mimetype || '', file.originalname)) {
       throw new ForbiddenException(
         `File type not allowed (${file.mimetype || 'unknown'}${
@@ -169,14 +183,29 @@ export class AttachmentsService {
       organizationId,
       taskIdHint,
     );
+    await this.assertStorageRoom(userId, organizationId, file);
+    return this.storeUpload(entityType, entityId, organizationId, userId, file, context);
+  }
 
+  /** Asked before a big upload starts, so nobody waits for one that will be refused. */
+  async checkUpload(userId: string, organizationId: string, fileSize: number): Promise<void> {
+    assertAttachmentSize(fileSize);
+    await assertDiskSpace(fileSize);
+    await this.assertStorageRoom(userId, organizationId, { size: fileSize });
+  }
+
+  private async assertStorageRoom(
+    userId: string,
+    organizationId: string,
+    file: { size: number },
+  ): Promise<void> {
     await this.planLimitService.assertStorageLimit(userId, file.size);
 
-    const storageMbIncrement = Math.ceil(file.size / (1024 * 1024));
+    const storageGbIncrement = file.size / (1024 * 1024 * 1024);
     const limitCheck = await this.usageService.checkLimit(
       organizationId,
       'storageGb',
-      storageMbIncrement,
+      storageGbIncrement,
     );
     if (!limitCheck.allowed) {
       throw new HttpException(
@@ -194,10 +223,17 @@ export class AttachmentsService {
       );
     }
 
-    const uploadsPath = this.configService.get('uploadsPath', { infer: true })!;
-    const dir = path.join(uploadsPath, 'attachments', entityType.toLowerCase(), entityId);
-    await fs.mkdir(dir, { recursive: true });
+  }
 
+  private async storeUpload(
+    entityType: AttachmentEntityType,
+    entityId: string,
+    organizationId: string,
+    userId: string,
+    file: UploadedAttachmentFile,
+    context: { projectId: string; taskId: string | null },
+  ): Promise<AttachmentEntity> {
+    const uploadsPath = this.configService.get('uploadsPath', { infer: true })!;
     const ext = path.extname(file.originalname || '') || '';
     const base = sanitizeFileName(path.basename(file.originalname || 'file', ext));
     const storedFileName = `${generateUuid()}-${base}${ext}`;
@@ -205,7 +241,7 @@ export class AttachmentsService {
       .join('attachments', entityType.toLowerCase(), entityId, storedFileName)
       .replace(/\\/g, '/');
     const fullPath = path.join(uploadsPath, storageKey);
-    await fs.writeFile(fullPath, file.buffer);
+    await keepUploadedFile(file, fullPath);
 
     const displayName = resolveAttachmentDisplayName(file.originalname, file.mimetype);
     const attachment = await this.attachmentsRepository.create({
@@ -227,7 +263,7 @@ export class AttachmentsService {
 
     await this.planLimitService.incrementStorageUsed(userId, file.size);
     // Await mirror so mobile/VPS can preview immediately after local/web upload.
-    await this.mirrorUploadBytes(storageKey, file.buffer);
+    await this.mirrorUpload(storageKey, fullPath, file.size);
     return attachment;
   }
 
@@ -248,7 +284,7 @@ export class AttachmentsService {
     } catch {
       throw new BadRequestException('Invalid file payload');
     }
-    if (!buffer.length || buffer.length > MAX_FILE_SIZE) {
+    if (!buffer.length || buffer.length > MAX_IN_MEMORY_BYTES) {
       throw new BadRequestException('Invalid file size');
     }
     await this.writeStorageKey(key, buffer);
@@ -271,11 +307,11 @@ export class AttachmentsService {
     } catch {
       throw new NotFoundException('Attachment file is not on this host');
     }
-    const buffer = await fs.readFile(fullPath);
-    if (!buffer.length || buffer.length > MAX_FILE_SIZE) {
+    const { size } = await fs.stat(fullPath);
+    if (!size || size > MAX_IN_MEMORY_BYTES) {
       throw new BadRequestException('Invalid file size');
     }
-    return { storageKey: key, contentBase64: buffer.toString('base64') };
+    return { storageKey: key, contentBase64: await fs.readFile(fullPath, 'base64') };
   }
 
   private assertMirrorSecret(secret: string | undefined): void {
@@ -344,8 +380,12 @@ export class AttachmentsService {
    * Push bytes to the canonical (production) API so mobile/web on VPS can preview
    * files uploaded from local Nest while sharing the same DB.
    */
-  private async mirrorUploadBytes(storageKey: string, buffer: Buffer): Promise<void> {
+  private async mirrorUpload(storageKey: string, fullPath: string, size: number): Promise<void> {
     if (process.env.APP_MODE === 'production') return;
+    if (size > MAX_IN_MEMORY_BYTES) {
+      this.logger.warn(`Upload mirror skipped for ${storageKey}: the file is too big to copy`);
+      return;
+    }
 
     const publicApiUrl = this.canonicalApiBase();
     const secret = this.configService.get('uploadsMirrorSecret', { infer: true }) ?? '';
@@ -357,6 +397,7 @@ export class AttachmentsService {
     }
 
     const endpoint = `${publicApiUrl}/api/v1/attachments/mirror-blob`;
+    const contentBase64 = await fs.readFile(fullPath, 'base64');
     let lastError = '';
     for (let attempt = 1; attempt <= 3; attempt++) {
       try {
@@ -368,7 +409,7 @@ export class AttachmentsService {
           },
           body: JSON.stringify({
             storageKey,
-            contentBase64: buffer.toString('base64'),
+            contentBase64,
           }),
           signal: AbortSignal.timeout(30_000),
         });
@@ -444,6 +485,19 @@ export class AttachmentsService {
     };
   }
 
+  async createFileLink(attachmentId: string, organizationId: string): Promise<{ path: string }> {
+    await this.getFileForDownload(attachmentId, organizationId);
+    const secret = this.configService.get('jwt', { infer: true })!.secret;
+    const token = createFileLinkToken('attachment', attachmentId, organizationId, secret);
+    return { path: `/attachments/file/${token}` };
+  }
+
+  async getLinkedFile(token: string): Promise<{ path: string; fileName: string | null }> {
+    const secret = this.configService.get('jwt', { infer: true })!.secret;
+    const link = readFileLinkToken(token, 'attachment', secret);
+    return this.getFileForDownload(link.id, link.organizationId);
+  }
+
   async getRenderedPreview(
     attachmentId: string,
     organizationId: string,
@@ -466,8 +520,12 @@ export class AttachmentsService {
     );
     let buffer: Buffer;
     try {
+      if ((await fs.stat(fullPath)).size > MAX_IN_MEMORY_BYTES) {
+        throw new BadRequestException('This document is too big to preview. Download it instead.');
+      }
       buffer = await fs.readFile(fullPath);
     } catch (err) {
+      if (err instanceof HttpException) throw err;
       const code = (err as NodeJS.ErrnoException)?.code;
       if (code === 'ENOENT') {
         throw new NotFoundException('Attachment file not found');

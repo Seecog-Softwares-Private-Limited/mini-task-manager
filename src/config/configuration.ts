@@ -4,6 +4,7 @@ const DEFAULT_JWT_SECRET = 'change-me-in-production';
 export const DEFAULT_AI_SUBTASK_MAX_SUGGESTIONS = 8;
 import { join } from 'path';
 import { resolveFrontendPublicUrl } from '../common/utils/frontend-url.util';
+import { resolveUploadsPath } from '../common/utils/upload-path.util';
 import { resolveSmtpHost, resolveSmtpPort, resolveSmtpProvider } from './smtp.config';
 
 export const configuration = () => {
@@ -48,7 +49,7 @@ export const configuration = () => {
           }
         : undefined,
     },
-    uploadsPath: process.env.UPLOADS_PATH || join(process.cwd(), 'uploads'),
+    uploadsPath: resolveUploadsPath(),
     /**
      * When local Nest shares a remote DB with production, uploads land on the
      * local disk only. Set PUBLIC_API_URL (+ optional UPLOADS_MIRROR_SECRET) so

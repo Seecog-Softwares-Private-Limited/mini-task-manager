@@ -38,7 +38,9 @@ import {
   isImageMime,
   isPdfMime,
   isTextPreviewMime,
+  isVideoMime,
 } from "@/lib/attachment-file-meta";
+import { fetchFileLink } from "@/services/api/attachment-transfer.api";
 import { VoiceNotePlayer } from "@/components/tasks/voice-note-player";
 
 const PREVIEW_Z = "z-[270]";
@@ -103,6 +105,16 @@ async function fetchPreviewBlob(
   throw lastError ?? new Error("Could not load this attachment.");
 }
 
+/** A video plays from a link, so that a big one starts at once instead of downloading first. */
+async function fetchVideoUrl(target: AttachmentPreviewTarget): Promise<string> {
+  if (target.localPreviewUrl) return target.localPreviewUrl;
+  if (!target.id) throw new Error("No attachment available to preview");
+  const entity = `/attachments/${target.id}`;
+  const task = `/tasks/attachments/${target.id}`;
+  const [first, second] = target.source === "task" ? [task, entity] : [entity, task];
+  return fetchFileLink(first).catch(() => fetchFileLink(second));
+}
+
 async function tryFetchRenderedOfficePreview(
   target: AttachmentPreviewTarget
 ): Promise<string | null> {
@@ -130,6 +142,7 @@ export function AttachmentPreviewModal({ target, onClose }: AttachmentPreviewMod
   const [unsupportedReason, setUnsupportedReason] = React.useState<string | null>(null);
   const [loading, setLoading] = React.useState(false);
   const [error, setError] = React.useState<string | null>(null);
+  const [videoUrl, setVideoUrl] = React.useState<string | null>(null);
   const [zoom, setZoom] = React.useState(1);
 
   const open = Boolean(target);
@@ -142,11 +155,13 @@ export function AttachmentPreviewModal({ target, onClose }: AttachmentPreviewMod
   const isPdf = isPdfMime(resolvedMime, fileName);
   const isText = isTextPreviewMime(resolvedMime, fileName);
   const isAudio = isAudioMime(resolvedMime, rawFileName);
+  const isVideo = isVideoMime(resolvedMime, rawFileName);
   const isOfficeDocument = isOfficeDocumentPreviewable(resolvedMime, fileName);
 
   React.useEffect(() => {
     if (!target) {
       setBlobUrl(null);
+      setVideoUrl(null);
       setTextContent(null);
       setHtmlContent(null);
       setUnsupported(false);
@@ -165,6 +180,7 @@ export function AttachmentPreviewModal({ target, onClose }: AttachmentPreviewMod
     setTextContent(null);
     setHtmlContent(null);
     setBlobUrl(null);
+    setVideoUrl(null);
     setZoom(1);
 
     const finishUnsupported = (reason: string) => {
@@ -222,6 +238,17 @@ export function AttachmentPreviewModal({ target, onClose }: AttachmentPreviewMod
           return;
         }
 
+        if (isVideo) {
+          const url = await fetchVideoUrl(target);
+          if (!cancelled) setVideoUrl(url);
+          return;
+        }
+
+        if (!isText && !isPdf && !isImage && !isAudio) {
+          finishUnsupported("Preview is not available for this file type.");
+          return;
+        }
+
         const rawBlob = await fetchPreviewBlob(target, fileName);
         if (cancelled) return;
 
@@ -251,10 +278,7 @@ export function AttachmentPreviewModal({ target, onClose }: AttachmentPreviewMod
           const url = URL.createObjectURL(blob);
           revoked = url;
           setBlobUrl(url);
-          return;
         }
-
-        finishUnsupported("Preview is not available for this file type.");
       } catch (err) {
         finishUnsupported(
           friendlyAttachmentLoadError(
@@ -276,7 +300,7 @@ export function AttachmentPreviewModal({ target, onClose }: AttachmentPreviewMod
       cancelled = true;
       if (revoked) URL.revokeObjectURL(revoked);
     };
-  }, [target, fileName, rawFileName, resolvedMime, isImage, isPdf, isText, isAudio, isOfficeDocument]);
+  }, [target, fileName, rawFileName, resolvedMime, isImage, isPdf, isText, isAudio, isVideo, isOfficeDocument]);
 
   const handleDownload = async () => {
     try {
@@ -426,6 +450,18 @@ export function AttachmentPreviewModal({ target, onClose }: AttachmentPreviewMod
               <div className="w-full max-w-md">
                 <VoiceNotePlayer src={blobUrl} />
               </div>
+            ) : videoUrl ? (
+              <video
+                src={videoUrl}
+                controls
+                autoPlay
+                playsInline
+                className="max-h-[min(70vh,600px)] max-w-full rounded-lg bg-black"
+                onError={() => {
+                  setUnsupported(true);
+                  setUnsupportedReason("Your browser cannot play this video. Download it to watch.");
+                }}
+              />
             ) : null}
           </div>
         </Dialog.Content>

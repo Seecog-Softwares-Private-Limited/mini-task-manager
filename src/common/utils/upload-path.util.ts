@@ -2,6 +2,10 @@ import { NotFoundException } from '@nestjs/common';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
+export function resolveUploadsPath(): string {
+  return process.env.UPLOADS_PATH || path.join(process.cwd(), 'uploads');
+}
+
 export function resolveStoredUploadPath(uploadsPath: string, storedPath: string): string {
   let relative = storedPath.replace(/\\/g, '/').replace(/^\/+/, '');
   if (relative.startsWith('uploads/')) {

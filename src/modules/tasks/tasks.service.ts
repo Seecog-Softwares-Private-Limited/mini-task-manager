@@ -44,11 +44,17 @@ import {
   type OfficePreviewResult,
 } from '../../common/utils/office-document-preview.util';
 import { findExistingUploadPath } from '../../common/utils/upload-path.util';
+import {
+  MAX_IN_MEMORY_BYTES,
+  UploadedAttachmentFile,
+  assertAttachmentSize,
+  keepUploadedFile,
+} from '../../common/attachment-files/attachment-upload';
+import { createFileLinkToken, readFileLinkToken } from '../../common/attachment-files/file-link';
 import { resolveAttachmentDisplayName } from '../../common/utils/attachment-display-name.util';
 import * as fs from 'fs/promises';
 import * as path from 'path';
 
-const MAX_FILE_SIZE = 10 * 1024 * 1024; // 10MB
 function normalizeMime(mimetype: string): string {
   return mimetype.split(';')[0]?.trim().toLowerCase() || '';
 }
@@ -2101,19 +2107,19 @@ export class TasksService {
     taskId: string,
     organizationId: string,
     userId: string,
-    file: { originalname?: string; mimetype?: string; size: number; buffer: Buffer },
+    file: UploadedAttachmentFile,
   ): Promise<TaskAttachmentEntity> {
     const task = await this.tasksRepository.findByIdAndOrganization(taskId, organizationId);
     if (!task) throw new NotFoundException('Task not found');
-    if (file.size > MAX_FILE_SIZE) throw new ForbiddenException('File too large (max 10MB)');
+    assertAttachmentSize(file.size);
     if (!isAllowedMime(file.mimetype || '', file.originalname)) {
       throw new ForbiddenException('File type not allowed');
     }
 
     await this.planLimitService.assertStorageLimit(userId, file.size);
 
-    const storageMbIncrement = Math.ceil(file.size / (1024 * 1024));
-    const limitCheck = await this.usageService.checkLimit(organizationId, 'storageGb', storageMbIncrement);
+    const storageGbIncrement = file.size / (1024 * 1024 * 1024);
+    const limitCheck = await this.usageService.checkLimit(organizationId, 'storageGb', storageGbIncrement);
     if (!limitCheck.allowed) {
       throw new HttpException(
         {
@@ -2130,13 +2136,11 @@ export class TasksService {
       );
     }
     const uploadsPath = this.configService.get('uploadsPath', { infer: true })!;
-    const dir = path.join(uploadsPath, 'task-attachments', taskId);
-    await fs.mkdir(dir, { recursive: true });
     const ext = path.extname(file.originalname || '') || '';
     const base = sanitizeFileName(path.basename(file.originalname || 'file', ext));
     const relativePath = path.join('task-attachments', taskId, `${generateUuid()}-${base}${ext}`);
     const fullPath = path.join(uploadsPath, relativePath);
-    await fs.writeFile(fullPath, file.buffer);
+    await keepUploadedFile(file, fullPath);
     const displayName = resolveAttachmentDisplayName(file.originalname, file.mimetype);
     const attachment = await this.taskAttachmentsRepository.create({
       taskId,
@@ -2160,6 +2164,22 @@ export class TasksService {
     return { path: fullPath, fileName: attachment.fileName };
   }
 
+  async createAttachmentFileLink(
+    attachmentId: string,
+    organizationId: string,
+  ): Promise<{ path: string }> {
+    await this.getAttachmentFile(attachmentId, organizationId);
+    const secret = this.configService.get('jwt', { infer: true })!.secret;
+    const token = createFileLinkToken('task-attachment', attachmentId, organizationId, secret);
+    return { path: `/tasks/attachments/file/${token}` };
+  }
+
+  async getLinkedAttachmentFile(token: string): Promise<{ path: string; fileName: string | null }> {
+    const secret = this.configService.get('jwt', { infer: true })!.secret;
+    const link = readFileLinkToken(token, 'task-attachment', secret);
+    return this.getAttachmentFile(link.id, link.organizationId);
+  }
+
   async getAttachmentRenderedPreview(
     attachmentId: string,
     organizationId: string,
@@ -2177,8 +2197,12 @@ export class TasksService {
     const fullPath = await findExistingUploadPath(uploadsPath, attachment.fileUrl);
     let buffer: Buffer;
     try {
+      if ((await fs.stat(fullPath)).size > MAX_IN_MEMORY_BYTES) {
+        throw new BadRequestException('This document is too big to preview. Download it instead.');
+      }
       buffer = await fs.readFile(fullPath);
     } catch (err) {
+      if (err instanceof HttpException) throw err;
       const code = (err as NodeJS.ErrnoException)?.code;
       if (code === 'ENOENT') {
         throw new NotFoundException('Attachment file not found');

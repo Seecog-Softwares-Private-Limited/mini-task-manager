@@ -1,4 +1,5 @@
-import { toAxiosUploadProgress, type UploadProgressHandler } from "@/lib/attachment-upload";
+import type { UploadProgressHandler } from "@/lib/attachment-upload";
+import { downloadFile, postAttachment } from "@/services/api/attachment-transfer.api";
 import { apiClient } from "@/services/api/client";
 import { config } from "@/config/env";
 import { formatAttachmentDisplayName, inferMimeTypeFromFileName } from "@/lib/attachment-file-meta";
@@ -80,10 +81,9 @@ export async function uploadEntityAttachment(
   form.append("entityType", entityType);
   form.append("entityId", entityId);
   if (taskId) form.append("taskId", taskId);
-  const { data } = await apiClient.post<EntityAttachmentResponse>("/attachments/upload", form, {
-    onUploadProgress: toAxiosUploadProgress(onProgress),
-  });
-  return toEntityAttachment(data);
+  return toEntityAttachment(
+    await postAttachment<EntityAttachmentResponse>("/attachments/upload", form, file, onProgress)
+  );
 }
 
 export async function deleteEntityAttachment(attachmentId: string): Promise<void> {
@@ -133,11 +133,5 @@ export async function downloadEntityAttachment(
   attachmentId: string,
   fileName: string
 ): Promise<void> {
-  const blob = await fetchEntityAttachmentBlob(attachmentId);
-  const url = URL.createObjectURL(blob);
-  const a = document.createElement("a");
-  a.href = url;
-  a.download = fileName || "download";
-  a.click();
-  URL.revokeObjectURL(url);
+  await downloadFile(`/attachments/${attachmentId}`, fileName);
 }

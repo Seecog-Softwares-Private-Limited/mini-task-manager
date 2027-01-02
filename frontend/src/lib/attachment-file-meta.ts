@@ -117,6 +117,13 @@ export function createLocalPreviewUrl(file: File): string {
   return URL.createObjectURL(file);
 }
 
+/** Videos the browser can play. Voice notes count as audio even when labelled video/webm. */
+export function isVideoMime(mimeType?: string, fileName?: string): boolean {
+  if (isAudioMime(mimeType, fileName)) return false;
+  if (mimeType?.toLowerCase().startsWith("video/")) return true;
+  return ["mp4", "m4v", "mov", "ogv"].includes(fileExt(fileName));
+}
+
 export function isTextPreviewMime(mimeType?: string, fileName?: string): boolean {
   const ext = fileExt(fileName);
   if (ext === "csv" || ext === "json" || ext === "txt") return true;
