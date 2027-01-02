@@ -15,6 +15,7 @@ import {
   uploadAttachment,
 } from "@/services/api/attachments.api";
 import { createLocalPreviewUrl, isImageMime } from "@/lib/attachment-file-meta";
+import { splitOversizedFiles } from "@/lib/attachment-upload";
 import { getClipboardImageFile, validateTaskPasteImageFile } from "@/lib/task-clipboard-image";
 import { normalizePastedScreenshotFile } from "@/lib/screenshot-filename";
 import {
@@ -70,7 +71,7 @@ export function TaskAttachmentsSection({
   const [dragOver, setDragOver] = React.useState(false);
   const [thumbById, setThumbById] = React.useState<Record<string, string>>({});
   const [uploadingFiles, setUploadingFiles] = React.useState<
-    Array<{ tempId: string; file: File }>
+    Array<{ tempId: string; file: File; previewUrl?: string; progress: number }>
   >([]);
 
   const queryKey = ["task-attachments", taskId];
@@ -87,9 +88,14 @@ export function TaskAttachmentsSection({
     [persisted]
   );
 
+  const setUploadProgress = (tempId: string, progress: number) =>
+    setUploadingFiles((prev) =>
+      prev.map((item) => (item.tempId === tempId ? { ...item, progress } : item))
+    );
+
   const uploadMutation = useMutation({
-    mutationFn: ({ file }: { file: File; tempId: string }) =>
-      uploadAttachment(taskId!, file),
+    mutationFn: ({ file, tempId }: { file: File; tempId: string; previewUrl?: string }) =>
+      uploadAttachment(taskId!, file, (progress) => setUploadProgress(tempId, progress)),
     onSuccess: () => {
       queryClient.invalidateQueries({ queryKey });
     },
@@ -100,7 +106,8 @@ export function TaskAttachmentsSection({
         variant: "error",
       });
     },
-    onSettled: (_data, _err, { tempId }) => {
+    onSettled: (_data, _err, { tempId, previewUrl }) => {
+      if (previewUrl) URL.revokeObjectURL(previewUrl);
       setUploadingFiles((prev) => prev.filter((item) => item.tempId !== tempId));
     },
   });
@@ -135,7 +142,8 @@ export function TaskAttachmentsSection({
 
   const handleFiles = React.useCallback(
     async (files: FileList | File[]) => {
-      const list = Array.from(files);
+      const { accepted: list, message } = splitOversizedFiles(Array.from(files));
+      if (message) toast({ title: "File too large", description: message, variant: "error" });
       if (!list.length) return;
 
       if (!persist) {
@@ -145,11 +153,12 @@ export function TaskAttachmentsSection({
 
       for (const file of list) {
         const tempId = generateClientId();
-        setUploadingFiles((prev) => [...prev, { tempId, file }]);
-        uploadMutation.mutate({ file, tempId });
+        const previewUrl = createLocalPreviewUrl(file);
+        setUploadingFiles((prev) => [...prev, { tempId, file, previewUrl, progress: 0 }]);
+        uploadMutation.mutate({ file, tempId, previewUrl });
       }
     },
-    [addPendingFiles, persist, uploadMutation]
+    [addPendingFiles, persist, toast, uploadMutation]
   );
 
   const handlePaste = React.useCallback(
@@ -207,13 +216,14 @@ export function TaskAttachmentsSection({
     status: "done",
   }));
 
-  const uploadingCards: AttachmentCardItem[] = uploadingFiles.map(({ tempId, file }) => ({
+  const uploadingCards: AttachmentCardItem[] = uploadingFiles.map(({ tempId, file, previewUrl, progress }) => ({
     id: tempId,
     fileName: file.name,
     mimeType: file.type,
     fileSize: file.size,
-    localPreviewUrl: createLocalPreviewUrl(file),
+    localPreviewUrl: previewUrl,
     status: "uploading",
+    progress,
   }));
 
   const pendingCards = pendingAttachments.map(pendingToCard);

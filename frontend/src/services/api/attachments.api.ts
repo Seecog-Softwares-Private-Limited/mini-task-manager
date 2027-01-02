@@ -1,3 +1,4 @@
+import { toAxiosUploadProgress, type UploadProgressHandler } from "@/lib/attachment-upload";
 import { apiClient } from "@/services/api/client";
 import { config } from "@/config/env";
 import { ensurePreviewBlob, formatAttachmentDisplayName, inferMimeTypeFromFileName } from "@/lib/attachment-file-meta";
@@ -75,10 +76,16 @@ export async function fetchAttachments(taskId: string): Promise<TaskAttachment[]
   return (data ?? []).map(toAttachment);
 }
 
-export async function uploadAttachment(taskId: string, file: File): Promise<TaskAttachment> {
+export async function uploadAttachment(
+  taskId: string,
+  file: File,
+  onProgress?: UploadProgressHandler
+): Promise<TaskAttachment> {
   const form = new FormData();
   form.append("file", file);
-  const { data } = await apiClient.post<TaskAttachmentResponse>(`/tasks/${taskId}/attachments`, form);
+  const { data } = await apiClient.post<TaskAttachmentResponse>(`/tasks/${taskId}/attachments`, form, {
+    onUploadProgress: toAxiosUploadProgress(onProgress),
+  });
   return toAttachment(data);
 }
 

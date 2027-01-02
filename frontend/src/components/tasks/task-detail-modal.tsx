@@ -65,6 +65,7 @@ import { fetchActivityLogs } from "@/services/api/activity-logs.api";
 import { fetchEpics } from "@/services/api/epics.api";
 import { fetchAttachments } from "@/services/api/attachments.api";
 import { useToast } from "@/components/ui/use-toast";
+import { SaveStatus, useSavedFlag } from "@/components/tasks/save-status";
 import { cn } from "@/lib/utils";
 import { ICON_TONE } from "@/lib/icon-tones";
 import { useLeaveArea } from "@/hooks/use-leave-area";
@@ -802,8 +803,9 @@ export function TaskDetailModal({
     return map;
   }, [activityLogs, checklist, orgMembers]);
 
-  /** The description popup shows its own "Saved", so its saves skip the toast. */
-  const savingFromPopupRef = React.useRef(false);
+  /** Saves in the slider are confirmed in its header, not with a toast. */
+  const { saved, markSaved, clearSaved } = useSavedFlag();
+  React.useEffect(() => clearSaved(), [taskId, clearSaved]);
 
   const updateMutation = useMutation({
     mutationFn: (payload: Parameters<typeof updateTask>[1]) => {
@@ -822,6 +824,7 @@ export function TaskDetailModal({
       return updateTask(taskId!, payload);
     },
     onMutate: async (payload) => {
+      clearSaved();
       if (payload.priority === undefined && payload.statusId === undefined) return undefined;
       await queryClient.cancelQueries({ queryKey: ["task", taskId] });
       const previous = queryClient.getQueryData<Task>(["task", taskId]);
@@ -844,7 +847,7 @@ export function TaskDetailModal({
       queryClient.setQueryData(["task", taskId], updated);
       syncTaskIntoListCache(updated);
       onTaskUpdated?.(updated);
-      if (!savingFromPopupRef.current) toast({ title: "Task updated", variant: "success" });
+      markSaved();
 
       const prevType = statuses.find((s) => s.id === ctx?.previous?.statusId)?.type;
       const nextType = statuses.find((s) => s.id === updated.statusId)?.type;
@@ -868,6 +871,7 @@ export function TaskDetailModal({
       return updateTaskAssignees(taskId!, assigneeIds);
     },
     onMutate: async (assigneeIds) => {
+      clearSaved();
       setOptimisticAssigneeIds(assigneeIds);
       await queryClient.cancelQueries({ queryKey: ["task", taskId] });
       const previous = queryClient.getQueryData<Task>(["task", taskId]);
@@ -887,7 +891,7 @@ export function TaskDetailModal({
       queryClient.setQueryData(["task", taskId], updated);
       syncTaskIntoListCache(updated);
       onTaskUpdated?.(updated);
-      toast({ title: "Assignees updated", variant: "success" });
+      markSaved();
     },
     onError: (err, _assigneeIds, ctx) => {
       setOptimisticAssigneeIds(null);
@@ -993,6 +997,7 @@ export function TaskDetailModal({
       return updateTask(taskId!, { subtasks });
     },
     onMutate: async (subtasks) => {
+      clearSaved();
       await queryClient.cancelQueries({ queryKey: ["task", taskId] });
       const previous = queryClient.getQueryData<Task>(["task", taskId]);
       if (previous) {
@@ -1022,6 +1027,7 @@ export function TaskDetailModal({
       queryClient.setQueryData(["task", taskId], updated);
       syncTaskIntoListCache(updated);
       onTaskUpdated?.(updated);
+      markSaved();
     },
   });
 
@@ -1216,7 +1222,6 @@ export function TaskDetailModal({
               });
             }
             setSubtaskDraftDirty(false);
-            toast({ title: "Subtask saved", variant: "success" });
           },
         }
       );
@@ -1328,12 +1333,7 @@ export function TaskDetailModal({
 
   /** Save from the description popup. Also ends an inline edit, whose text the popup started from. */
   const saveDescriptionFromPopup = async (html: string) => {
-    savingFromPopupRef.current = true;
-    try {
-      await updateMutation.mutateAsync({ description: html });
-    } finally {
-      savingFromPopupRef.current = false;
-    }
+    await updateMutation.mutateAsync({ description: html });
     setEditingDescription(html);
     setIsEditingDescription(false);
   };
@@ -1547,6 +1547,13 @@ export function TaskDetailModal({
                     <p className="text-xs text-muted-foreground">{recurrenceMetaSummary}</p>
                   ) : null}
                 </div>
+                <SaveStatus
+                  className="flex h-9 items-center"
+                  saving={
+                    updateMutation.isPending || updateSubtasksMutation.isPending || assigneeMutation.isPending
+                  }
+                  saved={saved}
+                />
                 <Button
                   ref={closeRef}
                   variant="ghost"

@@ -1,3 +1,4 @@
+import { toAxiosUploadProgress, type UploadProgressHandler } from "@/lib/attachment-upload";
 import { apiClient } from "@/services/api/client";
 import { config } from "@/config/env";
 import { formatAttachmentDisplayName, inferMimeTypeFromFileName } from "@/lib/attachment-file-meta";
@@ -71,14 +72,17 @@ export async function uploadEntityAttachment(
   entityType: EntityAttachmentType,
   entityId: string,
   file: File,
-  taskId?: string
+  taskId?: string,
+  onProgress?: UploadProgressHandler
 ): Promise<EntityAttachment> {
   const form = new FormData();
   form.append("file", file);
   form.append("entityType", entityType);
   form.append("entityId", entityId);
   if (taskId) form.append("taskId", taskId);
-  const { data } = await apiClient.post<EntityAttachmentResponse>("/attachments/upload", form);
+  const { data } = await apiClient.post<EntityAttachmentResponse>("/attachments/upload", form, {
+    onUploadProgress: toAxiosUploadProgress(onProgress),
+  });
   return toEntityAttachment(data);
 }
 

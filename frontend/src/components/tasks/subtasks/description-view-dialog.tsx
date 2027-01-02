@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { CheckCircle2, Eye, FileText, Loader2, Pencil } from "lucide-react";
+import { Eye, FileText, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -22,6 +22,7 @@ import {
   sanitizeTaskDescriptionHtml,
   taskDescriptionLooksLikeHtml,
 } from "@/lib/task-description-html";
+import { SaveStatus, useSavedFlag } from "@/components/tasks/save-status";
 import { cn } from "@/lib/utils";
 import { ICON_TILE, ICON_TILE_BUTTON } from "@/lib/icon-tones";
 
@@ -39,9 +40,6 @@ const CONTENT_CLASS = cn(
   "[&_td]:border [&_td]:px-3 [&_td]:py-2 [&_th]:border [&_th]:bg-muted/50 [&_th]:px-3 [&_th]:py-2 [&_th]:text-left [&_th]:font-semibold",
   "[&_hr]:my-5 [&_img]:my-3 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-lg"
 );
-
-/** How long "Saved" stays in the header. */
-const SAVED_MS = 4000;
 
 /** What the popup hands to the editor it shows. */
 export interface DescriptionDialogEditorProps {
@@ -92,7 +90,7 @@ export function DescriptionViewDialog({
   const [editing, setEditing] = React.useState(false);
   const [html, setHtml] = React.useState("");
   const [saving, setSaving] = React.useState(false);
-  const [saved, setSaved] = React.useState(false);
+  const { saved, markSaved, clearSaved } = useSavedFlag();
   const [aiBusy, setAiBusy] = React.useState(false);
   const aiEditRef = React.useRef<AiEditFieldHandle>(null);
   const [discardOpen, setDiscardOpen] = React.useState(false);
@@ -116,14 +114,8 @@ export function DescriptionViewDialog({
     window.open(link.href, "_blank", "noopener,noreferrer");
   };
 
-  React.useEffect(() => {
-    if (!saved) return;
-    const timer = setTimeout(() => setSaved(false), SAVED_MS);
-    return () => clearTimeout(timer);
-  }, [saved]);
-
   const startEditing = () => {
-    setSaved(false);
+    clearSaved();
     const initial = toEditorHtml(value);
     baselineRef.current = initial;
     setHtml(initial);
@@ -160,7 +152,7 @@ export function DescriptionViewDialog({
       return;
     }
     setOpen(nextOpen);
-    setSaved(false);
+    clearSaved();
     if (nextOpen && isEmpty && canEdit) startEditing();
   };
 
@@ -175,7 +167,7 @@ export function DescriptionViewDialog({
     try {
       await onSave(next);
       stopEditing(false);
-      setSaved(true);
+      markSaved();
     } catch {
       // Reported by the caller. Stay in edit mode so nothing typed is lost.
     } finally {
@@ -254,19 +246,7 @@ export function DescriptionViewDialog({
               {title.trim() || `Untitled ${kind.toLowerCase()}`}
             </DialogTitle>
           </div>
-          <div role="status" className="shrink-0 text-sm font-medium">
-            {saving ? (
-              <span className="flex items-center gap-1.5 text-muted-foreground">
-                <Loader2 className="h-4 w-4 animate-spin" aria-hidden />
-                <span className="sr-only sm:not-sr-only">Saving…</span>
-              </span>
-            ) : saved ? (
-              <span className="flex items-center gap-1.5 text-emerald-600 duration-200 animate-in fade-in-0 zoom-in-95 dark:text-emerald-400">
-                <CheckCircle2 className="h-5 w-5" aria-hidden />
-                <span className="sr-only sm:not-sr-only">Saved</span>
-              </span>
-            ) : null}
-          </div>
+          <SaveStatus saving={saving} saved={saved} />
           {canEdit && !editing ? (
             <Button
               type="button"
