@@ -183,6 +183,8 @@ export function registerPremiumColorButton(editor: TinyMceEditorType) {
     closeListenersAttached = true;
     document.addEventListener("pointerdown", onDocPointerDown, true);
     document.addEventListener("keydown", onKeydown, true);
+    // Keys typed in the editor's iframe never reach `document`.
+    editor.on("keydown", onKeydown);
     editor.on("remove", () => {
       document.removeEventListener("pointerdown", onDocPointerDown, true);
       document.removeEventListener("keydown", onKeydown, true);

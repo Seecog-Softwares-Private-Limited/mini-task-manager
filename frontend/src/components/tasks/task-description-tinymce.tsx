@@ -30,6 +30,10 @@ export interface TaskDescriptionEditorProps {
   existingImageAttachments?: TaskAttachment[];
   onAttachmentUploaded?: () => void;
   onPasteError?: (message: string) => void;
+  /** Taller editor for the description popup, which has its own Save button. */
+  inDialog?: boolean;
+  /** Called with the content as the editor first renders it, which can differ from `value`. */
+  onReady?: (html: string) => void;
 }
 
 /**
@@ -46,6 +50,8 @@ export function TaskDescriptionEditor({
   existingImageAttachments = [],
   onAttachmentUploaded,
   onPasteError,
+  inDialog = false,
+  onReady,
 }: TaskDescriptionEditorProps) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
@@ -87,7 +93,7 @@ export function TaskDescriptionEditor({
 
   const init = React.useMemo(
     () => ({
-      height: 300,
+      height: inDialog ? "42vh" : 300,
       min_height: 220,
       menubar: false,
       statusbar: false,
@@ -96,9 +102,9 @@ export function TaskDescriptionEditor({
       resize: true,
       skin: isDark ? "oxide-dark" : "oxide",
       content_css: isDark ? "dark" : "default",
-      plugins: "lists link autolink code",
+      plugins: "lists link autolink code emoticons",
       toolbar:
-        "undo redo | blocks | bold italic underline strikethrough premiumforecolor | bullist numlist | link unlink | removeformat | code",
+        "undo redo | blocks | bold italic underline strikethrough premiumforecolor emoticons | bullist numlist | link unlink | removeformat | code",
       block_formats: "Paragraph=p; Heading 2=h2; Heading 3=h3",
       placeholder: "Add description…",
       link_default_target: "_blank",
@@ -108,7 +114,7 @@ export function TaskDescriptionEditor({
       ],
       content_style: `
         body {
-          font-family: var(--font-geist-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
+          font-family: ui-sans-serif, system-ui, sans-serif;
           font-size: 15px;
           line-height: 1.65;
           margin: 12px 14px;
@@ -128,7 +134,7 @@ export function TaskDescriptionEditor({
         });
       },
     }),
-    [isDark, handleEditorPaste]
+    [isDark, inDialog, handleEditorPaste]
   );
 
   return (
@@ -142,12 +148,13 @@ export function TaskDescriptionEditor({
           onEditorChange={(content) => onChange(content)}
           init={init}
           onInit={(_evt, editor) => {
+            onReady?.(editor.getContent());
             window.setTimeout(() => editor.focus(), 0);
           }}
         />
         <p className="border-t border-border/40 bg-muted/20 px-3 py-2 text-[11px] text-muted-foreground/80">
           <kbd className="rounded border border-border/60 bg-background/80 px-1 py-0.5 font-mono text-[10px]">Esc</kbd>{" "}
-          to cancel · Paste screenshots with Ctrl+V / ⌘V · Edits save when you click outside the editor
+          to cancel · Paste screenshots with Ctrl+V / ⌘V{inDialog ? null : " · Edits save when you click outside the editor"}
         </p>
       </div>
       <TaskDescriptionImagePreviews items={items} onRemove={removeItem} />

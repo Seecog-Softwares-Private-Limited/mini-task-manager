@@ -1,7 +1,7 @@
 "use client";
 
 import * as React from "react";
-import { Eye, FileText } from "lucide-react";
+import { Eye, FileText, Loader2, Pencil } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Dialog,
@@ -10,6 +10,13 @@ import {
   DialogTitle,
   DialogTrigger,
 } from "@/components/ui/dialog";
+import { ConfirmDialog } from "@/components/ui/confirm-dialog";
+import {
+  AiEditField,
+  FormatDescriptionButton,
+  type AiEditFieldHandle,
+} from "@/components/tasks/subtasks/ai-edit-field";
+import { useTinyMceInDialog } from "@/hooks/use-tinymce-in-dialog";
 import {
   normalizeDescriptionHtml,
   sanitizeTaskDescriptionHtml,
@@ -33,17 +40,64 @@ const CONTENT_CLASS = cn(
   "[&_hr]:my-5 [&_img]:my-3 [&_img]:h-auto [&_img]:max-w-full [&_img]:rounded-lg"
 );
 
+/** What the popup hands to the editor it shows. */
+export interface DescriptionDialogEditorProps {
+  value: string;
+  onChange: (html: string) => void;
+  onReady: (html: string) => void;
+  onEscape: () => void;
+  disabled: boolean;
+}
+
+/** Older descriptions are plain text, whose line breaks the editor would drop. */
+function toEditorHtml(value: string): string {
+  if (!value.trim() || taskDescriptionLooksLikeHtml(value)) return value;
+  const escaped = value.replace(/&/g, "&amp;").replace(/</g, "&lt;").replace(/>/g, "&gt;");
+  return `<p>${escaped.replace(/\r?\n/g, "<br>")}</p>`;
+}
+
+const hasContent = (html: string) => Boolean(normalizeDescriptionHtml(html)) || /<img\b/i.test(html);
+
 interface DescriptionViewDialogProps {
   kind?: "Task" | "Subtask";
   title: string;
   /** Description as it is now, including unsaved edits. */
   value: string;
+  /** Saves an edit. A rejection keeps the popup in edit mode; the caller reports the error. */
+  onSave?: (html: string) => Promise<unknown>;
+  renderEditor?: (props: DescriptionDialogEditorProps) => React.ReactNode;
+  /** Blocks starting an edit, e.g. while AI rewrites the description. */
+  editDisabled?: boolean;
+  /** Shows the AI prompt and one-click formatting above the editor. */
+  canUseAi?: boolean;
+  /** Attached files, shown under the description. */
+  attachments?: React.ReactNode;
 }
 
-/** View icon that opens the full description, read-only, in a large popup. */
-export function DescriptionViewDialog({ kind = "Subtask", title, value }: DescriptionViewDialogProps) {
+/** View icon that opens the full description in a large popup, where it can also be edited. */
+export function DescriptionViewDialog({
+  kind = "Subtask",
+  title,
+  value,
+  onSave,
+  renderEditor,
+  editDisabled = false,
+  canUseAi = false,
+  attachments,
+}: DescriptionViewDialogProps) {
   const [open, setOpen] = React.useState(false);
-  const isEmpty = !normalizeDescriptionHtml(value) && !/<img\b/i.test(value);
+  const [editing, setEditing] = React.useState(false);
+  const [html, setHtml] = React.useState("");
+  const [saving, setSaving] = React.useState(false);
+  const [aiBusy, setAiBusy] = React.useState(false);
+  const aiEditRef = React.useRef<AiEditFieldHandle>(null);
+  const [discardOpen, setDiscardOpen] = React.useState(false);
+  const closeAfterDiscardRef = React.useRef(false);
+  const baselineRef = React.useRef("");
+  useTinyMceInDialog(open && editing);
+
+  const canEdit = Boolean(onSave && renderEditor);
+  const isEmpty = !hasContent(value);
   const isHtml = taskDescriptionLooksLikeHtml(value);
   const safeHtml = React.useMemo(
     () => (open && isHtml ? sanitizeTaskDescriptionHtml(value, { fullContent: true }) : ""),
@@ -58,23 +112,92 @@ export function DescriptionViewDialog({ kind = "Subtask", title, value }: Descri
     window.open(link.href, "_blank", "noopener,noreferrer");
   };
 
+  const startEditing = () => {
+    const initial = toEditorHtml(value);
+    baselineRef.current = initial;
+    setHtml(initial);
+    setEditing(true);
+  };
+
+  const stopEditing = (close: boolean) => {
+    setEditing(false);
+    if (close) setOpen(false);
+  };
+
+  /** Leaves edit mode, asking first if that would lose changes. */
+  const requestStopEditing = (close: boolean) => {
+    if (saving) return;
+    if (html !== baselineRef.current) {
+      closeAfterDiscardRef.current = close;
+      setDiscardOpen(true);
+      return;
+    }
+    stopEditing(close);
+  };
+  // There is nothing to go back to when the description is empty.
+  const cancelEditing = () => requestStopEditing(isEmpty);
+
+  const handleEscape = () => {
+    // Escape closes the editor's own menu, link dialog or color picker first.
+    if (document.querySelector(".tox-menu, .tox-dialog, .premium-color-popover")) return;
+    cancelEditing();
+  };
+
+  const handleOpenChange = (nextOpen: boolean) => {
+    if (!nextOpen && editing) {
+      requestStopEditing(true);
+      return;
+    }
+    setOpen(nextOpen);
+    if (nextOpen && isEmpty && canEdit) startEditing();
+  };
+
+  const save = async () => {
+    if (!onSave || saving || aiBusy) return;
+    if (html === baselineRef.current) {
+      stopEditing(isEmpty);
+      return;
+    }
+    const next = hasContent(html) ? html.trim() : "";
+    setSaving(true);
+    try {
+      await onSave(next);
+      stopEditing(!next);
+    } catch {
+      // Reported by the caller. Stay in edit mode so nothing typed is lost.
+    } finally {
+      setSaving(false);
+    }
+  };
+
+  const triggerLabel = isEmpty && canEdit ? "Add description" : "View full description";
+
   return (
-    <Dialog open={open} onOpenChange={setOpen}>
+    <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
         <Button
           type="button"
           variant="ghost"
           size="icon"
           className={cn("h-7 w-7 rounded-lg", ICON_TILE.sky, ICON_TILE_BUTTON.sky)}
-          disabled={isEmpty}
-          aria-label="View full description"
-          title="View full description"
+          disabled={isEmpty && (!canEdit || editDisabled)}
+          aria-label={triggerLabel}
+          title={triggerLabel}
         >
           <Eye className="h-4 w-4" aria-hidden />
         </Button>
       </DialogTrigger>
       <DialogContent
         data-description-view
+        onInteractOutside={(event) => {
+          // A stray click must not end an edit; the editor's menus also render outside the popup.
+          if (editing) event.preventDefault();
+        }}
+        onEscapeKeyDown={(event) => {
+          if (!editing) return;
+          event.preventDefault();
+          handleEscape();
+        }}
         // The slide classes keep the popup centred while it zooms in and out.
         className="flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl p-0 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-1/2 data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-1/2 sm:rounded-2xl"
         overlayClassName="bg-slate-950/60 backdrop-blur-sm"
@@ -87,13 +210,79 @@ export function DescriptionViewDialog({ kind = "Subtask", title, value }: Descri
           >
             <FileText className="h-5 w-5" />
           </span>
-          <div className="min-w-0">
+          <div className="min-w-0 flex-1">
             <DialogDescription className="text-xs font-medium">{kind} description</DialogDescription>
             <DialogTitle className="mt-0.5 line-clamp-2 break-words text-lg leading-snug">
               {title.trim() || `Untitled ${kind.toLowerCase()}`}
             </DialogTitle>
           </div>
+          {canEdit && !editing ? (
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              className="shrink-0 gap-1.5"
+              disabled={editDisabled}
+              onClick={startEditing}
+            >
+              <Pencil className="h-3.5 w-3.5" aria-hidden />
+              Edit
+            </Button>
+          ) : null}
         </div>
+        {editing && renderEditor ? (
+          <>
+            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
+              {canUseAi ? (
+                <div className="flex items-start gap-2">
+                  <div className="min-w-0 flex-1">
+                    <AiEditField
+                      ref={aiEditRef}
+                      value={html}
+                      onChange={setHtml}
+                      onBusyChange={setAiBusy}
+                      disabled={saving}
+                    />
+                  </div>
+                  <div className="flex h-10 items-center">
+                    <FormatDescriptionButton
+                      fieldRef={aiEditRef}
+                      value={html}
+                      busy={aiBusy}
+                      disabled={saving}
+                    />
+                  </div>
+                </div>
+              ) : null}
+              {renderEditor({
+                value: html,
+                onChange: setHtml,
+                onReady: (initial) => {
+                  baselineRef.current = initial;
+                  setHtml(initial);
+                },
+                onEscape: handleEscape,
+                disabled: saving || aiBusy,
+              })}
+              {attachments}
+            </div>
+            <div className="flex shrink-0 items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
+              <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={cancelEditing}>
+                Cancel
+              </Button>
+              <Button type="button" size="sm" className="min-w-[5rem]" disabled={saving || aiBusy} onClick={() => void save()}>
+                {saving ? (
+                  <>
+                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />
+                    Saving…
+                  </>
+                ) : (
+                  "Save"
+                )}
+              </Button>
+            </div>
+          </>
+        ) : (
         <div
           className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6 focus-visible:outline-none sm:px-8"
           tabIndex={0}
@@ -109,7 +298,20 @@ export function DescriptionViewDialog({ kind = "Subtask", title, value }: Descri
           ) : (
             <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.75] text-foreground/90">{value}</p>
           )}
+          {attachments ? <div className="mt-6 border-t pt-5">{attachments}</div> : null}
         </div>
+        )}
+        <ConfirmDialog
+          open={discardOpen}
+          onOpenChange={setDiscardOpen}
+          title="Discard changes?"
+          description="Your edits to this description have not been saved."
+          confirmLabel="Discard"
+          cancelLabel="Keep editing"
+          variant="destructive"
+          elevated
+          onConfirm={() => stopEditing(closeAfterDiscardRef.current)}
+        />
       </DialogContent>
     </Dialog>
   );

@@ -17,6 +17,12 @@ export interface SubtaskDescriptionEditorProps {
   className?: string;
   /** Raw clipboard paste — caller decides how to handle images (e.g. upload as a subtask attachment). */
   onPaste?: (event: ClipboardEvent) => void;
+  /** Roomier editor with headings, for the description popup. */
+  large?: boolean;
+  /** Called with the content as the editor first renders it, which can differ from `value`. */
+  onReady?: (html: string) => void;
+  /** Called on Escape while typing in the editor. */
+  onEscape?: () => void;
 }
 
 /**
@@ -29,15 +35,20 @@ export function SubtaskDescriptionEditor({
   disabled,
   className,
   onPaste,
+  large = false,
+  onReady,
+  onEscape,
 }: SubtaskDescriptionEditorProps) {
   const { resolvedTheme } = useTheme();
   const isDark = resolvedTheme === "dark";
   const onPasteRef = React.useRef(onPaste);
   onPasteRef.current = onPaste;
+  const onEscapeRef = React.useRef(onEscape);
+  onEscapeRef.current = onEscape;
 
   const init = React.useMemo(
     () => ({
-      height: 220,
+      height: large ? "42vh" : 220,
       min_height: 160,
       menubar: false,
       statusbar: false,
@@ -46,9 +57,10 @@ export function SubtaskDescriptionEditor({
       resize: true,
       skin: isDark ? "oxide-dark" : "oxide",
       content_css: isDark ? "dark" : "default",
-      plugins: "lists link autolink code",
+      plugins: "lists link autolink code emoticons",
       toolbar:
-        "undo redo | bold italic underline strikethrough premiumforecolor | bullist numlist | link unlink | removeformat | code",
+        (large ? "undo redo | blocks | " : "undo redo | ") +
+        "bold italic underline strikethrough premiumforecolor emoticons | bullist numlist | link unlink | removeformat | code",
       block_formats: "Paragraph=p; Heading 2=h2; Heading 3=h3",
       placeholder: "Add a description…",
       link_default_target: "_blank",
@@ -58,8 +70,8 @@ export function SubtaskDescriptionEditor({
       ],
       content_style: `
         body {
-          font-family: var(--font-geist-sans), var(--font-inter), ui-sans-serif, system-ui, sans-serif;
-          font-size: 14px;
+          font-family: ui-sans-serif, system-ui, sans-serif;
+          font-size: ${large ? 15 : 14}px;
           line-height: 1.6;
           margin: 10px 12px;
         }
@@ -69,9 +81,14 @@ export function SubtaskDescriptionEditor({
         editor.on("paste", (e: ClipboardEvent) => {
           onPasteRef.current?.(e);
         });
+        editor.on("keydown", (e: KeyboardEvent) => {
+          if (e.key !== "Escape" || !onEscapeRef.current) return;
+          e.preventDefault();
+          onEscapeRef.current();
+        });
       },
     }),
-    [isDark]
+    [isDark, large]
   );
 
   return (
@@ -88,6 +105,10 @@ export function SubtaskDescriptionEditor({
         value={value}
         onEditorChange={(content) => onChange(content)}
         init={init}
+        onInit={(_evt, editor) => {
+          onReady?.(editor.getContent());
+          if (large) window.setTimeout(() => editor.focus(), 0);
+        }}
       />
     </div>
   );

@@ -153,6 +153,8 @@ interface SubtaskDetailPanelProps {
   canEditRequireLocation?: boolean;
   saving?: boolean;
   onSave: (draft: SubtaskDraft) => void;
+  /** Saves only the description, from its popup. Other unsaved edits stay in the draft. */
+  onSaveDescription?: (subtaskId: string, html: string) => Promise<unknown>;
   /** Sync draft to parent form/state while editing (e.g. create-task flow). */
   onDraftChange?: (draft: SubtaskDraft) => void;
   /** Notifies parent when unsaved field edits exist (edit-task flow). */
@@ -187,6 +189,7 @@ export function SubtaskDetailPanel({
   canEditRequireLocation = false,
   saving,
   onSave,
+  onSaveDescription,
   onDraftChange,
   onDirtyChange,
   onCancel,
@@ -275,6 +278,12 @@ export function SubtaskDetailPanel({
       onDraftChange?.(next);
       return next;
     });
+  };
+
+  const saveDescription = async (html: string) => {
+    await onSaveDescription?.(draft.id, html);
+    baselineRef.current = { ...baselineRef.current, description: html };
+    update("description", html);
   };
 
   const handleStatusChange = (status: SubtaskStatus) => {
@@ -480,7 +489,27 @@ export function SubtaskDetailPanel({
                 disabled={fieldsDisabled || saving}
               />
             ) : null}
-            <DescriptionViewDialog title={draft.title} value={draft.description ?? ""} />
+            <DescriptionViewDialog
+              key={draft.id}
+              title={draft.title}
+              value={draft.description ?? ""}
+              onSave={onSaveDescription && !fieldsDisabled ? saveDescription : undefined}
+              editDisabled={aiBusy || saving}
+              canUseAi={canUseAi}
+              attachments={
+                <SubtaskAttachmentsSection
+                  subtaskId={draft.id}
+                  taskId={taskId}
+                  persist={persistAttachments}
+                  pendingAttachments={pendingAttachments}
+                  onPendingChange={onPendingAttachmentsChange}
+                  disabled={attachmentsManageDisabled}
+                />
+              }
+              renderEditor={(editorProps) => (
+                <SubtaskDescriptionEditor {...editorProps} large onPaste={handleDescriptionPaste} />
+              )}
+            />
           </div>
         </div>
         <SubtaskDescriptionEditor

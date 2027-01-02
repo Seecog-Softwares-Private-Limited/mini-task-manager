@@ -1221,6 +1221,17 @@ export function TaskDetailModal({
     [checklist, updateSubtasksMutation, toast, queryClient, taskId]
   );
 
+  const saveSubtaskDescription = React.useCallback(
+    async (subtaskId: string, description: string) => {
+      const updatedAt = new Date().toISOString();
+      await updateSubtasksMutation.mutateAsync(
+        checklist.map((item) => (item.id === subtaskId ? { ...item, description, updatedAt } : item))
+      );
+      toast({ title: "Description saved", variant: "success" });
+    },
+    [checklist, updateSubtasksMutation, toast]
+  );
+
   const confirmRemoveSubtask = React.useCallback(() => {
     if (!subtaskDeleteTarget) return;
     if (expandedSubtaskId === subtaskDeleteTarget.id) {
@@ -1312,6 +1323,13 @@ export function TaskDetailModal({
     if (next === current) return;
     updateMutation.mutate({ description: next || "" });
   }, [task, updateMutation]);
+
+  /** Save from the description popup. Also ends an inline edit, whose text the popup started from. */
+  const saveDescriptionFromPopup = async (html: string) => {
+    await updateMutation.mutateAsync({ description: html });
+    setEditingDescription(html);
+    setIsEditingDescription(false);
+  };
 
   const cancelDescriptionEdit = React.useCallback(() => {
     if (!task || descriptionAiBusy) return;
@@ -1558,7 +1576,34 @@ export function TaskDetailModal({
                               disabled={updateMutation.isPending}
                             />
                           ) : null}
-                          <DescriptionViewDialog kind="Task" title={task.title} value={currentDescription} />
+                          <DescriptionViewDialog
+                            key={task.id}
+                            kind="Task"
+                            title={task.title}
+                            value={currentDescription}
+                            onSave={canEditTitleAndDescription ? saveDescriptionFromPopup : undefined}
+                            editDisabled={descriptionAiBusy || updateMutation.isPending}
+                            canUseAi={canUseAi}
+                            attachments={<TaskAttachmentsSection taskId={task.id} disabled={!canEditAll} />}
+                            renderEditor={({ onEscape, ...editorProps }) => (
+                              <TaskDescriptionEditor
+                                {...editorProps}
+                                inDialog
+                                onCancel={onEscape}
+                                taskId={task.id}
+                                onAttachmentUploaded={() => {
+                                  queryClient.invalidateQueries({ queryKey: ["task-attachments", taskId] });
+                                }}
+                                onPasteError={(message) =>
+                                  toast({
+                                    title: "Could not paste image",
+                                    description: message,
+                                    variant: "error",
+                                  })
+                                }
+                              />
+                            )}
+                          />
                         </div>
                       </div>
                     {isEditingDescription ? (
@@ -1914,6 +1959,7 @@ export function TaskDetailModal({
                                 )}
                                 saving={updateSubtasksMutation.isPending}
                                 onSave={saveSubtaskDetail}
+                                onSaveDescription={saveSubtaskDescription}
                                 onDirtyChange={setSubtaskDraftDirty}
                                 onCancel={() => {
                                   setSubtaskDraftDirty(false);

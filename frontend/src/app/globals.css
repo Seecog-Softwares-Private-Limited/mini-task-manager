@@ -665,3 +665,8 @@
 ::-webkit-scrollbar-thumb:hover {
   @apply bg-muted-foreground/30;
 }
+
+/* An open popup turns off clicks on <body>, where the text editor draws its menus and link dialog. */
+body > .tox-tinymce-aux {
+  pointer-events: auto;
+}
