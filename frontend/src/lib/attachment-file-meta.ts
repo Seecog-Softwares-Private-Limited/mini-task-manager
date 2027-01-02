@@ -3,6 +3,7 @@ import {
   FileSpreadsheet,
   FileText,
   FileType,
+  FileVideo,
   File as FileIcon,
   Image as ImageIcon,
   Mic,
@@ -187,6 +188,7 @@ export function getAttachmentFileIcon(
 ): { Icon: LucideIcon; label: string } {
   const ext = fileExt(fileName);
   if (isAudioMime(mimeType, fileName)) return { Icon: Mic, label: "Voice note" };
+  if (isVideoMime(mimeType, fileName)) return { Icon: FileVideo, label: "Video" };
   if (isImageMime(mimeType, fileName)) return { Icon: ImageIcon, label: "Image" };
   if (isPdfMime(mimeType, fileName)) return { Icon: FileText, label: "PDF" };
   if (

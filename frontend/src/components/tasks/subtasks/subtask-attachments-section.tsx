@@ -20,7 +20,11 @@ import { createLocalPreviewUrl, isImageMime } from "@/lib/attachment-file-meta";
 import { splitOversizedFiles } from "@/lib/attachment-upload";
 import { getClipboardImageFile, validateTaskPasteImageFile } from "@/lib/task-clipboard-image";
 import { normalizePastedScreenshotFile } from "@/lib/screenshot-filename";
-import { EntityAttachmentCard, type AttachmentCardItem } from "@/components/tasks/subtasks/entity-attachment-card";
+import {
+  AttachmentGrid,
+  EntityAttachmentCard,
+  type AttachmentCardItem,
+} from "@/components/tasks/subtasks/entity-attachment-card";
 import {
   AttachmentPreviewModal,
   type AttachmentPreviewTarget,
@@ -358,7 +362,7 @@ export function SubtaskAttachmentsSection({
           {emptyLabel}
         </p>
       ) : cards.length === 0 ? null : (
-        <div className="space-y-2">
+        <AttachmentGrid>
           {cards.map((card) => (
             <EntityAttachmentCard
               key={card.id}
@@ -383,7 +387,7 @@ export function SubtaskAttachmentsSection({
               }
             />
           ))}
-        </div>
+        </AttachmentGrid>
       )}
 
       <AttachmentPreviewModal

@@ -19,6 +19,7 @@ import { splitOversizedFiles } from "@/lib/attachment-upload";
 import { getClipboardImageFile, validateTaskPasteImageFile } from "@/lib/task-clipboard-image";
 import { normalizePastedScreenshotFile } from "@/lib/screenshot-filename";
 import {
+  AttachmentGrid,
   EntityAttachmentCard,
   type AttachmentCardItem,
 } from "@/components/tasks/subtasks/entity-attachment-card";
@@ -351,18 +352,14 @@ export function TaskAttachmentsSection({
           </p>
         ) : null
       ) : (
-        <div className="space-y-2">
+        <AttachmentGrid>
           {cards.map((card) => (
             <EntityAttachmentCard
               key={card.id}
               item={card}
               disabled={disabled}
-              onPreview={(target) =>
-                setPreviewTarget({
-                  ...target,
-                  source: card.attachmentId ? "task" : undefined,
-                })
-              }
+              source="task"
+              onPreview={setPreviewTarget}
               onDownload={
                 card.attachmentId
                   ? (item) => void downloadAttachment(item.attachmentId!, item.fileName)
@@ -377,7 +374,7 @@ export function TaskAttachmentsSection({
               }
             />
           ))}
-        </div>
+        </AttachmentGrid>
       )}
 
       <AttachmentPreviewModal

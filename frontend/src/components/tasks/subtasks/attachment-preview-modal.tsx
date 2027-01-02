@@ -105,8 +105,8 @@ async function fetchPreviewBlob(
   throw lastError ?? new Error("Could not load this attachment.");
 }
 
-/** A video plays from a link, so that a big one starts at once instead of downloading first. */
-async function fetchVideoUrl(target: AttachmentPreviewTarget): Promise<string> {
+/** A link to the file itself, so that a big video starts at once instead of downloading first. */
+export async function fetchAttachmentLink(target: AttachmentPreviewTarget): Promise<string> {
   if (target.localPreviewUrl) return target.localPreviewUrl;
   if (!target.id) throw new Error("No attachment available to preview");
   const entity = `/attachments/${target.id}`;
@@ -115,7 +115,7 @@ async function fetchVideoUrl(target: AttachmentPreviewTarget): Promise<string> {
   return fetchFileLink(first).catch(() => fetchFileLink(second));
 }
 
-async function tryFetchRenderedOfficePreview(
+export async function tryFetchRenderedOfficePreview(
   target: AttachmentPreviewTarget
 ): Promise<string | null> {
   if (!target.id) return null;
@@ -239,7 +239,7 @@ export function AttachmentPreviewModal({ target, onClose }: AttachmentPreviewMod
         }
 
         if (isVideo) {
-          const url = await fetchVideoUrl(target);
+          const url = await fetchAttachmentLink(target);
           if (!cancelled) setVideoUrl(url);
           return;
         }
