@@ -74,7 +74,7 @@ interface DescriptionViewDialogProps {
   attachments?: React.ReactNode;
 }
 
-/** View icon that opens the full description in a large popup, where it can also be edited. */
+/** View icon that opens the full description in a popup (a full page on desktop), where it can also be edited. */
 export function DescriptionViewDialog({
   kind = "Subtask",
   title,
@@ -172,6 +172,30 @@ export function DescriptionViewDialog({
 
   const triggerLabel = isEmpty && canEdit ? "Add description" : "View full description";
 
+  const editActions = (
+    <>
+      <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={cancelEditing}>
+        Cancel
+      </Button>
+      <Button
+        type="button"
+        size="sm"
+        className="min-w-[5rem]"
+        disabled={saving || aiBusy}
+        onClick={() => void save()}
+      >
+        {saving ? (
+          <>
+            <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />
+            Saving…
+          </>
+        ) : (
+          "Save"
+        )}
+      </Button>
+    </>
+  );
+
   return (
     <Dialog open={open} onOpenChange={handleOpenChange}>
       <DialogTrigger asChild>
@@ -199,11 +223,16 @@ export function DescriptionViewDialog({
           handleEscape();
         }}
         // The slide classes keep the popup centred while it zooms in and out.
-        className="flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl p-0 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-1/2 data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-1/2 sm:rounded-2xl"
+        className={cn(
+          "flex max-h-[85dvh] w-[calc(100%-2rem)] max-w-3xl flex-col gap-0 overflow-hidden rounded-2xl p-0 data-[state=closed]:slide-out-to-left-1/2 data-[state=closed]:slide-out-to-top-1/2 data-[state=open]:slide-in-from-left-1/2 data-[state=open]:slide-in-from-top-1/2 sm:rounded-2xl",
+          // On desktop it is a full page, to leave room for writing.
+          "lg:left-0 lg:top-0 lg:h-dvh lg:max-h-none lg:w-screen lg:max-w-none lg:translate-x-0 lg:translate-y-0 lg:rounded-none lg:border-0",
+          "lg:data-[state=closed]:slide-out-to-left-0 lg:data-[state=closed]:slide-out-to-top-0 lg:data-[state=open]:slide-in-from-left-0 lg:data-[state=open]:slide-in-from-top-0"
+        )}
         overlayClassName="bg-slate-950/60 backdrop-blur-sm"
-        closeButtonClassName="right-4 top-5"
+        closeButtonClassName="right-4 top-5 lg:top-[1.375rem]"
       >
-        <div className="flex shrink-0 items-center gap-3.5 border-b bg-gradient-to-r from-primary/10 via-primary/[0.04] to-transparent py-5 pl-6 pr-16">
+        <div className="flex shrink-0 items-center gap-3.5 border-b bg-gradient-to-r from-primary/10 via-primary/[0.04] to-transparent py-5 pl-6 pr-16 lg:py-4 lg:pl-8">
           <span
             className="flex h-10 w-10 shrink-0 items-center justify-center rounded-xl bg-primary/10 text-primary ring-1 ring-primary/20"
             aria-hidden
@@ -229,12 +258,18 @@ export function DescriptionViewDialog({
               Edit
             </Button>
           ) : null}
+          {editing ? <div className="hidden shrink-0 items-center gap-2 lg:flex">{editActions}</div> : null}
         </div>
-        {editing && renderEditor ? (
-          <>
-            <div className="min-h-0 flex-1 space-y-4 overflow-y-auto overscroll-contain p-4 sm:p-6">
+        <div
+          className={cn(
+            "min-h-0 flex-1 overflow-y-auto overscroll-contain lg:overflow-hidden",
+            attachments && "lg:grid lg:grid-cols-[minmax(0,1fr)_25rem]"
+          )}
+        >
+          {editing && renderEditor ? (
+            <div className="space-y-4 p-4 sm:p-6 lg:flex lg:h-full lg:min-h-0 lg:flex-col lg:gap-4 lg:space-y-0 lg:overflow-y-auto lg:px-8">
               {canUseAi ? (
-                <div className="flex items-start gap-2">
+                <div className="flex shrink-0 items-start gap-2">
                   <div className="min-w-0 flex-1">
                     <AiEditField
                       ref={aiEditRef}
@@ -254,53 +289,52 @@ export function DescriptionViewDialog({
                   </div>
                 </div>
               ) : null}
-              {renderEditor({
-                value: html,
-                onChange: setHtml,
-                onReady: (initial) => {
-                  baselineRef.current = initial;
-                  setHtml(initial);
-                },
-                onEscape: handleEscape,
-                disabled: saving || aiBusy,
-              })}
-              {attachments}
+              <div className="lg:min-h-[20rem] lg:flex-1">
+                {renderEditor({
+                  value: html,
+                  onChange: setHtml,
+                  onReady: (initial) => {
+                    baselineRef.current = initial;
+                    setHtml(initial);
+                  },
+                  onEscape: handleEscape,
+                  disabled: saving || aiBusy,
+                })}
+              </div>
             </div>
-            <div className="flex shrink-0 items-center justify-end gap-2 border-t px-4 py-3 sm:px-6">
-              <Button type="button" variant="ghost" size="sm" disabled={saving} onClick={cancelEditing}>
-                Cancel
-              </Button>
-              <Button type="button" size="sm" className="min-w-[5rem]" disabled={saving || aiBusy} onClick={() => void save()}>
-                {saving ? (
-                  <>
-                    <Loader2 className="mr-1.5 h-3.5 w-3.5 animate-spin" aria-hidden />
-                    Saving…
-                  </>
-                ) : (
-                  "Save"
-                )}
-              </Button>
-            </div>
-          </>
-        ) : (
-        <div
-          className="min-h-0 flex-1 overflow-y-auto overscroll-contain px-6 py-6 focus-visible:outline-none sm:px-8"
-          tabIndex={0}
-          role="region"
-          aria-label="Full description"
-        >
-          {isHtml ? (
-            <div
-              className={CONTENT_CLASS}
-              onClick={openLinkInNewTab}
-              dangerouslySetInnerHTML={{ __html: safeHtml }}
-            />
           ) : (
-            <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.75] text-foreground/90">{value}</p>
+            <div
+              className="px-6 py-6 focus-visible:outline-none sm:px-8 lg:h-full lg:overflow-y-auto lg:px-12 lg:py-10"
+              tabIndex={0}
+              role="region"
+              aria-label="Full description"
+            >
+              <div className="lg:mx-auto lg:max-w-[54rem]">
+                {isHtml ? (
+                  <div
+                    className={CONTENT_CLASS}
+                    onClick={openLinkInNewTab}
+                    dangerouslySetInnerHTML={{ __html: safeHtml }}
+                  />
+                ) : (
+                  <p className="whitespace-pre-wrap break-words text-[15px] leading-[1.75] text-foreground/90 lg:text-base lg:leading-[1.75]">
+                    {value}
+                  </p>
+                )}
+              </div>
+            </div>
           )}
-          {attachments ? <div className="mt-6 border-t pt-5">{attachments}</div> : null}
+          {attachments ? (
+            <aside className="mx-4 border-t pb-6 pt-5 sm:mx-6 lg:mx-0 lg:h-full lg:overflow-y-auto lg:border-l lg:border-t-0 lg:bg-muted/20 lg:p-5">
+              {attachments}
+            </aside>
+          ) : null}
         </div>
-        )}
+        {editing ? (
+          <div className="flex shrink-0 items-center justify-end gap-2 border-t px-4 py-3 sm:px-6 lg:hidden">
+            {editActions}
+          </div>
+        ) : null}
         <ConfirmDialog
           open={discardOpen}
           onOpenChange={setDiscardOpen}

@@ -119,6 +119,7 @@ export function TaskDescriptionEditor({
           line-height: 1.65;
           margin: 12px 14px;
         }
+        ${inDialog ? "@media (min-width: 700px) { body { font-size: 16px; line-height: 1.75; max-width: 54rem; margin: 28px auto; padding: 0 32px; } }" : ""}
       `,
       setup(editor: TinyMceEditorType) {
         registerPremiumColorButton(editor);
@@ -138,8 +139,14 @@ export function TaskDescriptionEditor({
   );
 
   return (
-    <div className={cn("space-y-3", className)}>
-      <div className="task-description-editor overflow-hidden rounded-[0.875rem] ring-1 ring-black/[0.06] dark:ring-white/10">
+    <div className={cn("space-y-3", inDialog && "lg:flex lg:h-full lg:flex-col", className)}>
+      <div
+        className={cn(
+          "task-description-editor overflow-hidden rounded-[0.875rem] ring-1 ring-black/[0.06] dark:ring-white/10",
+          inDialog &&
+            "lg:flex lg:min-h-0 lg:flex-1 lg:flex-col lg:[&_.tox-tinymce]:!h-auto lg:[&_.tox-tinymce]:min-h-0 lg:[&_.tox-tinymce]:flex-1"
+        )}
+      >
         <Editor
           tinymceScriptSrc={TINYMCE_SCRIPT}
           licenseKey="gpl"

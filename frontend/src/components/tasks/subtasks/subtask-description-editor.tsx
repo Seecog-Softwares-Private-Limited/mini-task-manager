@@ -75,6 +75,7 @@ export function SubtaskDescriptionEditor({
           line-height: 1.6;
           margin: 10px 12px;
         }
+        ${large ? "@media (min-width: 700px) { body { font-size: 16px; line-height: 1.75; max-width: 54rem; margin: 28px auto; padding: 0 32px; } }" : ""}
       `,
       setup(editor: TinyMceEditorType) {
         registerPremiumColorButton(editor);
@@ -95,6 +96,7 @@ export function SubtaskDescriptionEditor({
     <div
       className={cn(
         "subtask-description-editor overflow-hidden rounded-xl ring-1 ring-black/[0.06] dark:ring-white/10",
+        large && "lg:flex lg:h-full lg:flex-col lg:[&_.tox-tinymce]:!h-auto lg:[&_.tox-tinymce]:min-h-0 lg:[&_.tox-tinymce]:flex-1",
         className
       )}
     >

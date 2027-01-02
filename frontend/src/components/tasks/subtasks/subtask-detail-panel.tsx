@@ -498,6 +498,7 @@ export function SubtaskDetailPanel({
               canUseAi={canUseAi}
               attachments={
                 <SubtaskAttachmentsSection
+                  sectionLabel="Attachments"
                   subtaskId={draft.id}
                   taskId={taskId}
                   persist={persistAttachments}
